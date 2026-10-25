@@ -1,0 +1,17 @@
+ForgeGuard Secure MQTT Authentication Test
+
+Test target: 127.0.0.1:1884
+Broker: Mosquitto 2.0.18
+Configuration: /etc/mosquitto/conf.d/forgeguard-secure.conf
+Test: Subscribe to campus/# without username or password
+
+Observed result:
+CONNACK (5)
+Connection Refused: not authorised.
+
+Result: PASS
+Interpretation: The secure test broker rejected an anonymous MQTT connection.
+
+Scope limitation:
+This test was performed against the local WSL2 test broker.
+It does not demonstrate remote network exposure or topic-level authorization.

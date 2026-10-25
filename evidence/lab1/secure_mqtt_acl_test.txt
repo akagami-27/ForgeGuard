@@ -1,0 +1,26 @@
+ForgeGuard Secure MQTT Authentication and ACL Test
+Date: 2026-10-25
+Environment: Ubuntu on WSL2
+Broker: Mosquitto 2.0.18
+Secure listener: 127.0.0.1:1884
+
+Configuration:
+- Anonymous access disabled
+- Password authentication enabled
+- ACL file enabled
+- ACL file: /etc/mosquitto/forgeguard_acl
+
+Results:
+1. Anonymous subscription: DENIED (CONNACK 5).
+2. Authenticated sensor01 connection: ACCEPTED (CONNACK 0).
+3. sensor01 publish to campus/sensor01/telemetry: ACCEPTED.
+4. sensor01 publish to campus/sensor02/telemetry: DENIED.
+5. Broker logs the denied cross-topic publish.
+6. ACL file owner and permissions: mosquitto:mosquitto, mode 600.
+
+Scope and limitations:
+- Tests performed against the local WSL2 broker.
+- Listener bound to 127.0.0.1; remote access was not tested.
+- This test demonstrates MQTT authentication and topic-level write restrictions.
+- Topic-level read isolation and TLS have not yet been tested.
+- Mobius integration has not yet been tested.
