@@ -1,0 +1,9 @@
+# Nmap 7.94SVN scan initiated Sun Oct 25 16:40:56 2026 as: nmap -sT -sV -p 1883 -oN evidence/lab1/nmap_local_mqtt.txt 127.0.0.1
+Nmap scan report for localhost (127.0.0.1)
+Host is up (0.00026s latency).
+
+PORT     STATE SERVICE                  VERSION
+1883/tcp open  mosquitto version 2.0.18
+
+Service detection performed. Please report any incorrect results at https://nmap.org/submit/ .
+# Nmap done at Sun Oct 25 16:41:11 2026 -- 1 IP address (1 host up) scanned in 14.32 seconds
