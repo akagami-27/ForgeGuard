@@ -1,0 +1,34 @@
+ForgeGuard Lab 1 - Plaintext MQTT Telemetry Finding
+
+Finding ID: FG-L1-F02
+Title: MQTT Telemetry Transmitted Without Encryption
+
+Environment:
+- Ubuntu 24.04.4 LTS under WSL2
+- Mosquitto MQTT broker
+- Local broker: 127.0.0.1:1883
+- Packet capture: evidence/lab1/lab1_plain_mqtt.pcap
+
+Observed evidence:
+- Packet capture contains the topic campus/sensor01/telemetry.
+- Readable JSON telemetry was visible in the capture.
+- Example values included temperature_c: 48.5 and vibration: 2.1.
+- The capture was created with tcpdump on the loopback interface.
+
+Result:
+PASS - Plaintext telemetry was observable in the local testbed.
+
+Security impact:
+An observer with access to the communication path could potentially
+read telemetry because this baseline MQTT connection is not encrypted.
+
+Recommended remediation:
+Configure MQTT over TLS and verify certificates on clients.
+
+Limitations:
+- This test used loopback traffic on a laptop-only WSL2 testbed.
+- It does not establish exposure on a physical or campus network.
+- TLS remediation and retesting have not yet been completed.
+
+Evidence status:
+Confirmed for the local baseline, within the stated test scope.

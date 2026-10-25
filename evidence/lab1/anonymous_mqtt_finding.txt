@@ -1,0 +1,29 @@
+ForgeGuard Lab 1 — Anonymous MQTT Access Test
+
+Finding ID: FG-L1-F01
+Title: MQTT Broker Allows Anonymous Read and Publish
+
+Environment:
+- Ubuntu 24.04.4 LTS under WSL2
+- Local Mosquitto broker at 127.0.0.1:1883
+- Anonymous access enabled
+- Scope: Local ForgeGuard testbed only
+
+Test:
+- Subscribed to campus/# without credentials.
+- Published a unique test message without credentials.
+- Checked whether the subscriber received the message.
+
+Result:
+PASS — Anonymous subscription and publication were confirmed by receiving FG-ANON-001.
+
+Security impact:
+An unauthenticated client able to reach this broker can potentially read subscribed telemetry and publish forged messages.
+
+Limitations:
+- Tested only on the local loopback interface.
+- Does not establish exposure on a physical or campus network.
+- Does not test Mobius authorisation.
+
+Evidence status:
+Confirmed for the local baseline testbed.

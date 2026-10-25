@@ -1,0 +1,28 @@
+ForgeGuard Lab 1 - Environment Record
+
+Environment:
+- OS: Ubuntu 24.04.4 LTS under WSL2
+- Python: 3.12.3
+- Mosquitto: 2.0.18
+- Paho MQTT: 2.1.0
+- Broker: localhost:1883
+
+Configuration:
+- MQTT listener: port 1883
+- Anonymous MQTT access: enabled
+- Broker bound to loopback: 127.0.0.1
+
+Tests:
+- MQTT publisher/subscriber connectivity: passed
+- Sensor01 telemetry simulation: passed
+- Sensor02 telemetry simulation: passed
+- Abnormal telemetry injection: sent; receipt to be verified
+
+Limitations:
+- Laptop-only simulation; no physical sensors
+- Mobius integration pending server access
+- Wireshark capture pending
+- Downstream validation and rejection not yet tested
+
+Note:
+Only findings supported by captured evidence should be marked confirmed.

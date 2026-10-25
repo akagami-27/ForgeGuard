@@ -1,0 +1,31 @@
+ForgeGuard Lab 1 - Sensor Simulator Validation
+
+Environment:
+- Ubuntu 24.04.4 LTS under WSL2
+- Python 3.12.3
+- Mosquitto 2.0.18
+- Local MQTT broker: 127.0.0.1:1883
+
+Sensor 1:
+- Identity: sensor01
+- Machine: machine01
+- Topic: campus/sensor01/telemetry
+- Result: PASS - telemetry publication observed
+
+Sensor 2:
+- Identity: sensor02
+- Machine: machine02
+- Topic: campus/sensor02/telemetry
+- Result: PASS - telemetry publication observed
+
+Telemetry fields observed:
+- sensor_id
+- machine_id
+- temperature_c
+- vibration
+- timestamp
+
+Limitations:
+- Telemetry is simulated; no physical sensors were used.
+- Mobius forwarding and dashboard integration are pending.
+- Validation is limited to the local test environment.

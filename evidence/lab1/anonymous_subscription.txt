@@ -1,0 +1,32 @@
+ForgeGuard Lab 1 - Anonymous MQTT Subscription Test
+
+Objective:
+Determine whether a client without MQTT credentials can subscribe
+to the campus topic hierarchy and receive sensor telemetry.
+
+Environment:
+- Ubuntu 24.04.4 LTS under WSL2
+- Mosquitto 2.0.18
+- Broker: localhost:1883
+- Subscription: campus/#
+- MQTT username/password supplied: No
+
+Procedure:
+1. Subscribed to campus/# using mosquitto_sub.
+2. Published a test message to campus/sensor02/telemetry.
+3. Observed the message in the subscriber terminal.
+
+Observed result:
+The subscriber received the message on campus/sensor02/telemetry.
+
+Verdict:
+PASS - Anonymous subscription and message reception confirmed.
+
+Security interpretation:
+The current baseline permits an unauthenticated client to subscribe
+to the campus topic hierarchy and receive published telemetry.
+The test does not establish access to topics outside this local broker.
+
+Limitations:
+- Test performed on the local simulated testbed.
+- Broker authentication and topic ACLs have not yet been implemented.

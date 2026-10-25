@@ -1,0 +1,34 @@
+ForgeGuard Lab 1 - Abnormal Telemetry Injection
+Finding ID: FG-L1-F03
+
+Test objective:
+Determine whether an MQTT client can publish abnormal telemetry
+to a sensor topic on the local insecure MQTT broker.
+
+Environment:
+- Ubuntu 24.04.4 LTS under WSL2
+- Mosquitto 2.0.18
+- Broker: localhost:1883
+- Topic: campus/sensor01/telemetry
+
+Injected values:
+- sensor_id: sensor01
+- machine_id: machine01
+- temperature_c: 999.0
+- vibration: 99.0
+- timestamp: 2026-10-25T00:00:00Z
+
+Observed result:
+The MQTT subscriber received the injected message on the target topic.
+
+Verdict:
+PASS - MQTT broker delivered the injected message.
+
+Security interpretation:
+The current MQTT configuration permits a client to publish
+abnormal telemetry to the topic. This test does not establish
+whether Mobius or a dashboard accepts or stores the values.
+
+Limitations:
+- Test conducted against the local simulated testbed.
+- Downstream validation and rejection have not been tested.
