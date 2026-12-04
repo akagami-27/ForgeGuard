@@ -1,0 +1,51 @@
+Project: IoTKETI Mobius
+Upstream repository: https://github.com/IoTKETI/Mobius.git
+Upstream version: 3.0.1
+Exact upstream commit: cd6aa2ac8f4e1bea0b42e1251bc06285fa995d62
+Upstream archive SHA-256: d9c3298ce436d84a51988906c18a6bb9b8e7c5df3690ef501a3d6916ed747c80
+Verification date: 2026-12-04 (Asia/Kuala_Lumpur)
+
+Source status: This vendored tree is a patched derivative of the exact upstream
+commit above; it is not an unmodified copy. The official archive at that
+commit contained 266 files. Comparison found no missing upstream files, 10
+modified upstream files, and 3 ForgeGuard additions.
+
+Modified upstream files and patch purpose:
+- app.js: documents operator-managed migrations and MySQL connection capacity.
+- mobius/db/index.js: removes the obsolete connection-ceiling facade operation.
+- mobius/db/mysql.js: adds ForgeGuard host, port, and user configuration and
+  removes privileged connection-ceiling behavior.
+- mobius/db/sqlite.js: removes the obsolete adapter contract operation.
+- mobius/db_bootstrap.js: makes startup migration-ledger reads read-only and
+  prevents automatic migration and SET PERSIST execution.
+- test/db-adapter-contract.test.js: updates adapter contract checks and mocks
+  optional database packages.
+- test/db-bootstrap.test.js: verifies read-only runtime bootstrap behavior.
+- test/db-connect-wiring.test.js: mocks database packages and tests connection
+  configuration wiring, including migration-only credentials.
+- test/usesqlite-single-reader.test.js: updates the assertion for the removed
+  connection-ceiling operation.
+- tools/migrate.js: adds explicit migration-only environment credential
+  overrides and a read-only migration-ledger path for runtime bootstrap.
+
+ForgeGuard additions:
+- FORGEGUARD-MYSQL.md: ForgeGuard MySQL and credential-operation guidance.
+- test/forgeguard-migration-credentials.test.js: tests migration-only
+  credential overrides.
+- test/forgeguard-mysql-env.test.js: tests runtime MySQL environment settings.
+
+Subsequent ForgeGuard creator-ID compatibility patch:
+- migrations/020-widen-creator-id.js: forward-only widening of persisted
+  creator-ID columns to varchar(200).
+- test/migration-020-creator-id.test.js and
+  test/mysql/migration-020-creator-id.test.js: migration planning and live
+  upgrade coverage.
+- mobius/db/mobiusdb.sql and test/schema-drift.test.js: fresh-install schema
+  and schema-drift checks for the wider creator-ID columns.
+
+The archive checksum above identifies the downloaded upstream archive only;
+it is not a checksum of this patched vendored tree.
+
+After the source comparison, ForgeGuard added VERSION.txt, .dockerignore, and
+Dockerfile as deployment metadata/build assets. These are not included in the
+266 upstream-file comparison above.

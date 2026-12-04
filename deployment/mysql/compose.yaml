@@ -1,0 +1,49 @@
+name: forgeguard-mysql
+
+services:
+  mysql:
+    image: mysql:8.4.13
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: mobiusdb
+      MYSQL_ROOT_PASSWORD_FILE: /run/secrets/mysql_root_password
+    secrets:
+      - mysql_root_password
+      - mobius_runtime_password
+      - mobius_migrator_password
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./mysql.conf.d/forgeguard.cnf:/etc/mysql/conf.d/forgeguard.cnf:ro
+      - ../../third_party/mobius/mobius/db/mobiusdb.sql:/opt/forgeguard/mobiusdb.sql:ro
+      - ./init/10-provision.sh:/docker-entrypoint-initdb.d/10-provision.sh:ro
+    networks:
+      - mysql_backend
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          grep -Eq '^forgeguard-mobius-provisioned:[0-9a-f]{64}$'
+          /var/lib/mysql/.forgeguard-mobius-provisioned
+          && mysqladmin --protocol=tcp --host=127.0.0.1 --port=3306
+          --connect-timeout=2 --silent ping
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 2m
+
+volumes:
+  mysql_data:
+    name: forgeguard_mysql84_data
+
+networks:
+  mysql_backend:
+    name: forgeguard_mysql_backend
+    internal: true
+
+secrets:
+  mysql_root_password:
+    file: ./secrets/mysql_root_password
+  mobius_runtime_password:
+    file: ./secrets/mobius_runtime_password
+  mobius_migrator_password:
+    file: ./secrets/mobius_migrator_password

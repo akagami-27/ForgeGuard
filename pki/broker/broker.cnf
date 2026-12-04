@@ -1,0 +1,20 @@
+[ req ]
+default_bits        = 2048
+prompt              = no
+default_md          = sha256
+distinguished_name  = broker_dn
+req_extensions      = broker_req_ext
+
+[ broker_dn ]
+C  = MY
+ST = Selangor
+O  = ForgeGuard
+OU = IoT Security Laboratory
+CN = broker.forgeguard.local
+
+[ broker_req_ext ]
+subjectAltName = @alt_names
+
+[ alt_names ]
+DNS.1 = broker.forgeguard.local
+IP.1  = 127.0.0.1

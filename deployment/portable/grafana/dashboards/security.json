@@ -1,0 +1,190 @@
+{
+  "id": null,
+  "uid": "forgeguard-security",
+  "title": "ForgeGuard \u2014 Security Monitoring",
+  "tags": [
+    "forgeguard",
+    "security"
+  ],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "30s",
+  "panels": [
+    {
+      "id": 1,
+      "type": "table",
+      "title": "Rejected telemetry and security events",
+      "datasource": {
+        "type": "yesoreyeram-infinity-datasource",
+        "uid": "forgeguard-snapshot"
+      },
+      "gridPos": {
+        "h": 10,
+        "w": 24,
+        "x": 0,
+        "y": 0
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "type": "json",
+          "source": "url",
+          "url": "http://nodered:1880/api/v1/snapshot",
+          "format": "table",
+          "parser": "backend",
+          "root_selector": "security_events",
+          "columns": [
+            {
+              "selector": "timestamp",
+              "text": "Time",
+              "type": "timestamp"
+            },
+            {
+              "selector": "category",
+              "text": "Category",
+              "type": "string"
+            },
+            {
+              "selector": "severity",
+              "text": "Severity",
+              "type": "string"
+            },
+            {
+              "selector": "message",
+              "text": "Event",
+              "type": "string"
+            },
+            {
+              "selector": "device_id",
+              "text": "Device",
+              "type": "string"
+            },
+            {
+              "selector": "is_mock",
+              "text": "Synthetic test record",
+              "type": "string"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "type": "table",
+      "title": "Replay, invalid payload and sequence validation detections",
+      "datasource": {
+        "type": "yesoreyeram-infinity-datasource",
+        "uid": "forgeguard-snapshot"
+      },
+      "gridPos": {
+        "h": 10,
+        "w": 24,
+        "x": 0,
+        "y": 10
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "type": "json",
+          "source": "url",
+          "url": "http://nodered:1880/api/v1/snapshot",
+          "format": "table",
+          "parser": "backend",
+          "root_selector": "detections",
+          "columns": [
+            {
+              "selector": "timestamp",
+              "text": "Time",
+              "type": "timestamp"
+            },
+            {
+              "selector": "classification",
+              "text": "Classification",
+              "type": "string"
+            },
+            {
+              "selector": "severity",
+              "text": "Severity",
+              "type": "string"
+            },
+            {
+              "selector": "description",
+              "text": "Details",
+              "type": "string"
+            },
+            {
+              "selector": "is_mock",
+              "text": "Synthetic test record",
+              "type": "string"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "type": "table",
+      "title": "Bridge audit event history",
+      "datasource": {
+        "type": "yesoreyeram-infinity-datasource",
+        "uid": "forgeguard-snapshot"
+      },
+      "gridPos": {
+        "h": 10,
+        "w": 24,
+        "x": 0,
+        "y": 20
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "type": "json",
+          "source": "url",
+          "url": "http://nodered:1880/api/v1/snapshot",
+          "format": "table",
+          "parser": "backend",
+          "root_selector": "audit_events",
+          "columns": [
+            {
+              "selector": "timestamp",
+              "text": "Time",
+              "type": "timestamp"
+            },
+            {
+              "selector": "event_type",
+              "text": "Event type",
+              "type": "string"
+            },
+            {
+              "selector": "actor",
+              "text": "Actor",
+              "type": "string"
+            },
+            {
+              "selector": "result",
+              "text": "Result",
+              "type": "string"
+            },
+            {
+              "selector": "description",
+              "text": "Details",
+              "type": "string"
+            },
+            {
+              "selector": "is_mock",
+              "text": "Synthetic test record",
+              "type": "string"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "templating": {
+    "list": []
+  },
+  "annotations": {
+    "list": []
+  }
+}

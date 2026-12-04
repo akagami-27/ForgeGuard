@@ -1,0 +1,291 @@
+name: forgeguard-portable
+
+services:
+  mosquitto:
+    image: forgeguard-mosquitto:2.0.23
+    build:
+      context: ../..
+      dockerfile: deployment/portable/Dockerfile.mosquitto
+    restart: unless-stopped
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    tmpfs:
+      - /tmp
+    ports:
+      - target: 8883
+        published: "8883"
+        host_ip: ${FORGEGUARD_MQTT_BIND_ADDRESS:?Set the friend's verified private LAN address in .env}
+        protocol: tcp
+    volumes:
+      - type: bind
+        source: ./mosquitto/forgeguard.conf
+        target: /mosquitto/config/mosquitto.conf
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ../../mosquitto/acl/forgeguard-secure.acl
+        target: /mosquitto/config/forgeguard.acl
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${FORGEGUARD_PKI_DIR:?Set the external v2 PKI package directory in .env}/ca-trust-bundle.pem
+        target: /run/forgeguard/pki/ca-trust-bundle.pem
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${FORGEGUARD_PKI_DIR:?Set the external v2 PKI package directory in .env}/broker.crt
+        target: /run/forgeguard/pki/broker.crt
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: volume
+        source: mosquitto_data
+        target: /mosquitto/data
+      - type: volume
+        source: mosquitto_logs
+        target: /mosquitto/log
+    secrets:
+      - broker_key
+    networks:
+      - mqtt_private
+    healthcheck:
+      # Listener readiness only; mTLS and ACL behavior need acceptance tests.
+      test: ["CMD-SHELL", "busybox nc -z -w 2 127.0.0.1 8883"]
+      interval: 10s
+      timeout: 3s
+      retries: 6
+      start_period: 10s
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "5"
+
+  telemetry_bridge:
+    build:
+      context: ../..
+      dockerfile: deployment/portable/Dockerfile.bridge
+    restart: unless-stopped
+    group_add:
+      - "1000"
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    tmpfs:
+      - /tmp
+    environment:
+      FORGEGUARD_MQTT_HOST: mosquitto
+      FORGEGUARD_MQTT_PORT: "8883"
+      FORGEGUARD_MQTT_CA_FILE: /run/forgeguard/pki/ca-trust-bundle.pem
+      FORGEGUARD_MQTT_CERT_FILE: /run/forgeguard/pki/bridge.crt
+      FORGEGUARD_MQTT_KEY_FILE: /run/secrets/bridge_key
+      FORGEGUARD_BRIDGE_STATE_FILE: /var/lib/forgeguard/state.sqlite3
+      FORGEGUARD_MOBIUS_CIN_URL: ${FORGEGUARD_MOBIUS_CIN_URL:?Set the pre-provisioned Mobius ContentInstance URL in .env}
+      FORGEGUARD_MOBIUS_ORIGIN_FILE: /run/secrets/mobius_bridge_origin
+    volumes:
+      - type: bind
+        source: ${FORGEGUARD_PKI_DIR:?Set the external v2 PKI package directory in .env}/bridge.crt
+        target: /run/forgeguard/pki/bridge.crt
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${FORGEGUARD_PKI_DIR:?Set the external v2 PKI package directory in .env}/ca-trust-bundle.pem
+        target: /run/forgeguard/pki/ca-trust-bundle.pem
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: volume
+        source: bridge_state
+        target: /var/lib/forgeguard
+    secrets:
+      - bridge_key
+      - mobius_bridge_origin
+    depends_on:
+      mosquitto:
+        condition: service_healthy
+    networks:
+      - mqtt_private
+      - mobius_api
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - >-
+          import sqlite3,sys; c=sqlite3.connect('file:/var/lib/forgeguard/state.sqlite3?mode=ro',uri=True);
+          ok=c.execute("select 1 from sqlite_master where type='table' and name='accepted_telemetry'").fetchone();
+          c.close(); sys.exit(0 if ok else 1)
+      interval: 15s
+      timeout: 4s
+      retries: 5
+      start_period: 20s
+
+  nodered:
+    build:
+      context: ../..
+      dockerfile: deployment/portable/Dockerfile.nodered
+    restart: unless-stopped
+    group_add:
+      - "1000"
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    environment:
+      FORGEGUARD_MOBIUS_CIN_URL: ${FORGEGUARD_MOBIUS_CIN_URL:?Set the operator-provisioned Machine A telemetry container URL in .env}
+      FORGEGUARD_NODE_RED_ORIGIN_FILE: /run/secrets/nodered_mobius_origin
+    volumes:
+      - nodered_data:/data
+      - type: volume
+        source: bridge_state
+        target: /var/lib/forgeguard
+        read_only: true
+    secrets:
+      - nodered_mobius_origin
+    networks:
+      - app_private
+      - mobius_api
+    # Snapshot API is implemented; no editor or API host port is published.
+    healthcheck:
+      # Node is present in the pinned Node-RED image; this checks the deployed
+      # ForgeGuard flow and its HTTP response, not just the container process.
+      test:
+        - CMD
+        - node
+        - -e
+        - >-
+          const h=require('node:http');const r=h.get('http://127.0.0.1:1880/healthz',x=>{let b='';x.setEncoding('utf8');x.on('data',d=>b+=d);x.on('end',()=>{try{process.exit(x.statusCode===200&&JSON.parse(b).status==='ok'?0:1)}catch(e){process.exit(1)}})});r.setTimeout(2000,()=>r.destroy(new Error('timeout')));r.on('error',()=>process.exit(1));
+      interval: 15s
+      timeout: 4s
+      retries: 5
+      start_period: 30s
+
+  grafana:
+    build:
+      context: ../..
+      dockerfile: deployment/portable/grafana/Dockerfile
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD__FILE: /run/secrets/grafana_admin_password
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_SERVER_HTTP_ADDR: 0.0.0.0
+    ports:
+      - target: 3000
+        published: "3000"
+        host_ip: 127.0.0.1
+        protocol: tcp
+    volumes:
+      - grafana_data:/var/lib/grafana
+      - type: bind
+        source: ./grafana/provisioning
+        target: /etc/grafana/provisioning
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./grafana/dashboards
+        target: /etc/grafana/dashboards
+        read_only: true
+        bind:
+          create_host_path: false
+    secrets:
+      - grafana_admin_password
+    depends_on:
+      nodered:
+        condition: service_healthy
+    networks:
+      - app_private
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:3000/api/health"]
+      interval: 20s
+      timeout: 5s
+      retries: 6
+      start_period: 30s
+
+  dashboard:
+    build:
+      context: ../..
+      dockerfile: deployment/portable/Dockerfile.dashboard
+    restart: unless-stopped
+    group_add:
+      - "1000"
+    environment:
+      FORGEGUARD_NODE_RED_SNAPSHOT_URL: http://nodered:1880/api/v1/snapshot
+      FORGEGUARD_GRAFANA_HEALTH_URL: http://grafana:3000/api/health
+      FORGEGUARD_GRAFANA_BROWSER_URL: http://127.0.0.1:3000
+    ports:
+      - target: 8765
+        published: "8765"
+        host_ip: 127.0.0.1
+        protocol: tcp
+    volumes:
+      - type: volume
+        source: bridge_state
+        target: /var/lib/forgeguard
+        read_only: true
+    depends_on:
+      telemetry_bridge:
+        condition: service_healthy
+      nodered:
+        condition: service_healthy
+    networks:
+      - app_private
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - >-
+          import urllib.request; urllib.request.urlopen('http://127.0.0.1:8765/overview', timeout=3).close()
+      interval: 20s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+
+volumes:
+  mosquitto_data:
+    name: forgeguard_portable_mosquitto_data
+  mosquitto_logs:
+    name: forgeguard_portable_mosquitto_logs
+  bridge_state:
+    name: forgeguard_portable_bridge_state
+  nodered_data:
+    name: forgeguard_portable_nodered_data
+  grafana_data:
+    name: forgeguard_portable_grafana_data
+
+networks:
+  mqtt_private:
+    name: forgeguard_portable_mqtt
+    internal: true
+  app_private:
+    name: forgeguard_portable_app
+    internal: true
+  mobius_api:
+    name: forgeguard_portable_mobius_api
+    internal: true
+
+secrets:
+  broker_key:
+    file: ${FORGEGUARD_PKI_DIR:?Set the external v2 PKI package directory in .env}/broker.key
+  bridge_key:
+    file: ${FORGEGUARD_PKI_DIR:?Set the external v2 PKI package directory in .env}/bridge.key
+  mobius_bridge_origin:
+    file: ${FORGEGUARD_SECRET_DIR:?Set the external protected secret directory in .env}/mobius_bridge_origin
+  nodered_mobius_origin:
+    file: ${FORGEGUARD_SECRET_DIR:?Set the external protected secret directory in .env}/nodered_mobius_origin
+  grafana_admin_password:
+    file: ${FORGEGUARD_SECRET_DIR:?Set the external protected secret directory in .env}/grafana_admin_password

@@ -4,11 +4,62 @@ __pycache__/
 .env
 .env.*
 !.env.example
+
+# Private keys, keystores, and secret material
 *.pem
 *.key
-secrets/
-
-# Local lab artifacts and secrets
-*.log
+*.p12
+*.pfx
+*.ppk
+id_rsa*
+id_ed25519*
 *.secret
+*.secrets
+*.pass
+passphrase*
 secrets/
+/deployment/mysql/secrets/
+
+# Local Mobius configuration and seal files
+conf.json
+conf.seal.json
+/deployment/mobius/config/
+/third_party/mobius/node_modules/
+/third_party/mobius/log/
+
+# Database dumps and runtime database files (preserve schema files in mobius/db/)
+*.dump
+*.sql.gz
+*.sql.bz2
+*.sql.xz
+*.sql.zst
+*.bak.sql
+*dump*.sql
+*.db
+*.db-*
+*.sqlite
+*.sqlite3
+*.sqlite3-*
+
+# Generated backups, logs, and temporary files
+*.log
+*.bak
+*.backup
+*.orig
+backups/
+*:Zone.Identifier
+
+# Local broker credential artifacts and private-key evidence screenshots
+/mosquitto/config/lab3-dynsec.json
+/mosquitto/config/lab3-psk*
+/mosquitto/acl/lab3-psk*
+/evidence/lab3/screenshots/A-05-broker-private-key.png
+/evidence/lab3/screenshots/A-10-sensor01-private-key-csr.png
+
+# Machine A credentials are embedded in this local-only header and firmware images.
+/firmware/machine-a/forgeguard_secrets.h
+/firmware/machine-a/build/
+/firmware/machine-a/.pio/
+/firmware/machine-a/*.bin
+/firmware/machine-a/*.elf
+/firmware/machine-a/*.hex

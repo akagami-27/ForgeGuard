@@ -1,0 +1,8 @@
+# Certificate Common Names are used as usernames by forgeguard-secure.conf.
+# Machine A can only write its own telemetry topic.
+user machine-a
+topic write devices/machine-a/telemetry
+
+# The bridge can only read Machine A telemetry; it cannot publish as a device.
+user telemetry-bridge
+topic read devices/machine-a/telemetry

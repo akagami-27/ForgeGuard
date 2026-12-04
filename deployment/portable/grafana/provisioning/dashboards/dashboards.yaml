@@ -1,0 +1,10 @@
+apiVersion: 1
+providers:
+  - name: ForgeGuard
+    orgId: 1
+    folder: ForgeGuard
+    type: file
+    disableDeletion: true
+    editable: false
+    options:
+      path: /etc/grafana/dashboards

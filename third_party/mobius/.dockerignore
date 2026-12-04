@@ -1,0 +1,14 @@
+.git
+**/.git
+**/node_modules
+**/__pycache__
+**/*.key
+**/*.pem
+**/*.p12
+**/*.pfx
+**/*.crt
+**/*.csr
+**/conf.json
+**/conf.seal.json
+**/*.log
+test/

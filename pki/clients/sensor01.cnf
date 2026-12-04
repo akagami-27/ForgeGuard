@@ -1,0 +1,19 @@
+[ req ]
+default_bits        = 2048
+prompt              = no
+default_md          = sha256
+distinguished_name  = sensor_dn
+req_extensions      = sensor_req_ext
+
+[ sensor_dn ]
+C  = MY
+ST = Selangor
+O  = ForgeGuard
+OU = IoT Security Laboratory
+CN = sensor01
+
+[ sensor_req_ext ]
+subjectAltName = @alt_names
+
+[ alt_names ]
+DNS.1 = sensor01.forgeguard.local

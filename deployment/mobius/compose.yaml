@@ -1,0 +1,40 @@
+name: forgeguard-mobius
+
+services:
+  mobius:
+    image: forgeguard-mobius:3.0.1
+    build:
+      context: ../../third_party/mobius
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    environment:
+      FORGEGUARD_DB_HOST: mysql
+      FORGEGUARD_DB_PORT: "3306"
+      FORGEGUARD_DB_USER: mobius_runtime
+    volumes:
+      - type: bind
+        source: ./config/conf.json
+        target: /opt/mobius/conf.json
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./config/conf.seal.json
+        target: /opt/mobius/conf.seal.json
+        read_only: true
+        bind:
+          create_host_path: false
+    networks:
+      - mysql_backend
+      - portable_mobius_api
+    # No container healthcheck is declared: a TCP listener alone did not prove
+    # CSE/database readiness, and no unauthenticated read-only health API has
+    # been verified for this Mobius build.
+
+networks:
+  mysql_backend:
+    external: true
+    name: forgeguard_mysql_backend
+  portable_mobius_api:
+    external: true
+    name: forgeguard_portable_mobius_api

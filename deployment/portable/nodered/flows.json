@@ -1,0 +1,214 @@
+[
+  {
+    "id": "fg-tab",
+    "type": "tab",
+    "label": "ForgeGuard read-only snapshot API",
+    "disabled": false,
+    "info": "Read-only snapshot. Historical rows come from the bridge projection only after Mobius delivery clears the outbox; the latest ContentInstance is retrieved from Mobius using a dedicated RETRIEVE-only origin."
+  },
+  {
+    "id": "fg-http-in",
+    "type": "http in",
+    "z": "fg-tab",
+    "name": "Dashboard snapshot",
+    "url": "/api/v1/snapshot",
+    "method": "get",
+    "upload": false,
+    "swaggerDoc": "",
+    "x": 180,
+    "y": 100,
+    "wires": [
+      [
+        "fg-snapshot"
+      ]
+    ]
+  },
+  {
+    "id": "fg-snapshot",
+    "type": "function",
+    "z": "fg-tab",
+    "name": "Prepare read-only bridge projection and Mobius retrieval",
+    "func": "const Database = global.get('Database');\nconst fs = global.get('fs');\nconst path = '/var/lib/forgeguard/state.sqlite3';\nconst now = new Date();\nfunction unavailable(notice) {\n    return {source:'unavailable',is_mock:false,verified:false,notice:notice,generated_at:now.toISOString(),devices:[],security_events:[],detections:[],audit_events:[],system:{mode:'UNAVAILABLE',pipeline:'not_connected',pipeline_label:notice,services:[{name:'MQTT Security Bridge',state:'unknown',source:'bridge state unavailable'},{name:'Mobius CSE',state:'unavailable',source:'Mobius retrieval failed or is not configured'},{name:'Node-RED',state:'available',source:'local flow'}]},analytics:{incident_count:0},grafana:{configured:true,url:null,source:'unavailable'},settings:{system_information:'ForgeGuard Node-RED snapshot'}};\n}\nif (!Database || !fs || !fs.existsSync(path)) {\n    msg.statusCode = 503; msg.payload = unavailable('Bridge telemetry state is unavailable.'); return [null, msg];\n}\nlet db;\ntry {\n    const originFile = env.get('FORGEGUARD_NODE_RED_ORIGIN_FILE') || '/run/secrets/nodered_mobius_origin';\n    const collection = (env.get('FORGEGUARD_MOBIUS_CIN_URL') || '').replace(/\\/$/, '');\n    const origin = fs.readFileSync(originFile, 'utf8').trim();\n    if (!origin || !collection) throw new Error('snapshot integration is not configured');\n    db = new Database(path, {readonly:true, fileMustExist:true});\n    const latest = db.prepare(\"SELECT a.* FROM accepted_telemetry a WHERE a.device_id=? AND NOT EXISTS (SELECT 1 FROM pending_telemetry p WHERE p.device_id=a.device_id AND p.timestamp=a.timestamp AND p.sequence=a.sequence) ORDER BY a.id DESC LIMIT 1\").get('machine-a');\n    if (!latest) {\n        msg.statusCode = 503; msg.payload = unavailable('No Mobius-delivered Machine A telemetry is available.'); return [null, msg];\n    }\n    const rows = db.prepare(\"SELECT a.timestamp,a.sequence,a.temperature_c,a.vibration,a.status,a.received_at,a.is_mock FROM accepted_telemetry a WHERE a.device_id=? AND NOT EXISTS (SELECT 1 FROM pending_telemetry p WHERE p.device_id=a.device_id AND p.timestamp=a.timestamp AND p.sequence=a.sequence) ORDER BY a.id DESC LIMIT 720\").all('machine-a').reverse();\n    const events = db.prepare('SELECT id,timestamp,category,severity,message,device_id,is_mock FROM security_events ORDER BY id DESC LIMIT 100').all();\n    const stamp = latest.timestamp.replace(/[-:T]/g, '').replace(/Z/g, '');\n    const resourceName = 'ma-' + stamp + '-' + latest.sequence;\n    msg._forgeguard = {latest:latest, rows:rows, events:events, generatedAt:now.toISOString(), expectedName:resourceName};\n    msg.method = 'GET';\n    msg.url = collection + '/' + encodeURIComponent(resourceName);\n    msg.headers = {Accept:'application/json','X-M2M-Origin':origin,'X-M2M-RI':'fg-nodered-' + Date.now(),'X-M2M-RVI':'2a'};\n    return [msg, null];\n} catch (error) {\n    node.warn('Read-only telemetry snapshot preparation failed; returning unavailable.');\n    msg.statusCode = 503; msg.payload = unavailable('Bridge state or Node-RED read-only credentials are unavailable.'); return [null, msg];\n} finally { if (db) db.close(); }",
+    "outputs": 2,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "x": 470,
+    "y": 100,
+    "wires": [
+      [
+        "fg-mobius-http"
+      ],
+      [
+        "fg-snapshot-unavailable"
+      ]
+    ]
+  },
+  {
+    "id": "fg-http-response",
+    "type": "http response",
+    "z": "fg-tab",
+    "name": "Snapshot JSON",
+    "statusCode": "",
+    "headers": {
+      "content-type": "application/json; charset=utf-8",
+      "cache-control": "no-store"
+    },
+    "x": 760,
+    "y": 100,
+    "wires": []
+  },
+  {
+    "id": "fg-health-in",
+    "type": "http in",
+    "z": "fg-tab",
+    "name": "Node-RED readiness",
+    "url": "/healthz",
+    "method": "get",
+    "upload": false,
+    "swaggerDoc": "",
+    "x": 180,
+    "y": 220,
+    "wires": [
+      [
+        "fg-health-response-data"
+      ]
+    ]
+  },
+  {
+    "id": "fg-health-response-data",
+    "type": "function",
+    "z": "fg-tab",
+    "name": "Flow readiness response",
+    "func": "msg.statusCode = 200; msg.payload = {status:'ok', component:'forgeguard-node-red-flow'}; return msg;",
+    "outputs": 1,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 450,
+    "y": 220,
+    "wires": [
+      [
+        "fg-health-out"
+      ]
+    ]
+  },
+  {
+    "id": "fg-health-out",
+    "type": "http response",
+    "z": "fg-tab",
+    "name": "Readiness JSON",
+    "statusCode": "",
+    "headers": {
+      "content-type": "application/json; charset=utf-8",
+      "cache-control": "no-store"
+    },
+    "x": 740,
+    "y": 220,
+    "wires": []
+  },
+  {
+    "id": "fg-mobius-http",
+    "type": "http request",
+    "z": "fg-tab",
+    "name": "Retrieve latest confirmed ContentInstance from Mobius",
+    "method": "use",
+    "ret": "obj",
+    "paytoqs": "ignore",
+    "url": "",
+    "tls": "",
+    "persist": false,
+    "proxy": "",
+    "insecureHTTPParser": false,
+    "authType": "",
+    "senderr": false,
+    "headers": [],
+    "x": 760,
+    "y": 80,
+    "wires": [
+      [
+        "fg-snapshot-verified"
+      ]
+    ]
+  },
+  {
+    "id": "fg-snapshot-verified",
+    "type": "function",
+    "z": "fg-tab",
+    "name": "Verify Mobius ContentInstance and normalize snapshot",
+    "func": "const now = new Date();\nfunction unavailable(notice) { return {source:'unavailable',is_mock:false,verified:false,notice:notice,generated_at:now.toISOString(),devices:[],security_events:[],detections:[],audit_events:[],system:{mode:'UNAVAILABLE',pipeline:'not_connected',pipeline_label:notice,services:[{name:'MQTT Security Bridge',state:'unknown',source:'bridge state unavailable'},{name:'Mobius CSE',state:'unavailable',source:'direct ContentInstance retrieval'},{name:'Node-RED',state:'available',source:'local flow'}]},analytics:{incident_count:0},grafana:{configured:true,url:null,source:'unavailable'},settings:{system_information:'ForgeGuard Node-RED snapshot'}}; }\ntry {\n    const context = msg._forgeguard;\n    const body = msg.payload && (msg.payload['m2m:cin'] || (msg.payload['m2m:rce'] && msg.payload['m2m:rce']['m2m:cin']));\n    if (msg.statusCode !== 200 || !context || !body || body.rn !== context.expectedName) throw new Error('Mobius did not return the expected resource');\n    const telemetry = typeof body.con === 'string' ? JSON.parse(body.con) : body.con;\n    const source = context.latest;\n    if (!telemetry || telemetry.device_id !== 'machine-a' || telemetry.timestamp !== source.timestamp || Number(telemetry.sequence) !== Number(source.sequence) || Boolean(telemetry.is_mock) !== Boolean(source.is_mock)) throw new Error('Mobius record does not match the confirmed bridge outbox record');\n    const history = context.rows.map(r => ({timestamp:r.timestamp,sequence:r.sequence,temperature_c:r.temperature_c,vibration_rms_m_s2:r.vibration,machine_status:r.status,is_mock:Boolean(r.is_mock)}));\n    const latest = {timestamp:telemetry.timestamp,sequence:telemetry.sequence,temperature_c:telemetry.temperature_c,vibration_rms_m_s2:telemetry.vibration,machine_status:telemetry.status,is_mock:Boolean(telemetry.is_mock)};\n    const age = (now - new Date(source.received_at)) / 1000;\n    const connected = age >= 0 && age <= 15;\n    const security_events = context.events.map(e => ({id:'BRIDGE-SEC-'+String(e.id).padStart(6,'0'),timestamp:e.timestamp,category:e.category,message:e.message,severity:e.severity,device_id:e.device_id,status:'REJECTED',is_mock:Boolean(e.is_mock)}));\n    const detections = security_events.filter(e => ['replay_detected','out_of_range','malformed_json','identity_mismatch','topic_mismatch','stale_timestamp','future_timestamp'].includes(e.category)).map(e => ({id:e.id.replace('SEC','DET'),timestamp:e.timestamp,classification:e.category,description:e.message,severity:e.severity,device_id:e.device_id,incident_status:'rejected',is_mock:Boolean(e.is_mock)}));\n    const audit_events = security_events.map(e => ({id:e.id.replace('SEC','AUD'),timestamp:e.timestamp,event_type:e.category,description:e.message,actor:e.device_id,result:'REJECTED',is_mock:Boolean(e.is_mock)}));\n    const good = history.filter(r => r.temperature_c !== null && r.vibration_rms_m_s2 !== null);\n    const average = key => good.length ? good.reduce((sum,r) => sum + r[key], 0) / good.length : null;\n    msg.statusCode = 200;\n    msg.payload = {source:telemetry.is_mock?'synthetic':'live',is_mock:Boolean(telemetry.is_mock),verified:true,generated_at:context.generatedAt,notice:'Latest telemetry was retrieved from Mobius; historical rows are bridge records whose Mobius outbox delivery completed.',system:{mode:telemetry.is_mock?'SYNTHETIC TEST':'LIVE',pipeline:connected?'connected':'stale',pipeline_label:connected?'Recent validated telemetry retrieved from Mobius':'Mobius telemetry is stored but stale',mqtt_status:connected?'TELEMETRY RECEIVED':'NO RECENT TELEMETRY',services:[{name:'MQTT Security Bridge',state:connected?'receiving':'stale',source:'verified bridge state'},{name:'Mobius CSE',state:'available',source:'direct authenticated ContentInstance retrieval'},{name:'Node-RED',state:'snapshot API available',source:'local flow'},{name:'Grafana',state:'configured - runtime health checked separately',source:'deployment configuration'}]},devices:[{device_id:'machine-a',device_type:telemetry.is_mock?'synthetic':'physical',name:'Machine A',firmware:'ForgeGuard Machine A V4',connectivity:connected?'CONNECTED':'STALE',sensor_status:latest.machine_status,last_seen:source.received_at,latest:latest,history:history,is_mock:Boolean(telemetry.is_mock)}],security_events:security_events,detections:detections,audit_events:audit_events,analytics:{availability_percent:null,mean_temperature_c:average('temperature_c'),mean_vibration_rms_m_s2:average('vibration_rms_m_s2'),incident_count:security_events.length,retention_days:30},grafana:{configured:true,url:null,source:'unavailable'},settings:{device_configuration:'read-only physical Machine A profile',monitoring_configuration:'Mobius-verified telemetry',security_configuration:'broker authentication failures are not recorded in the bridge event table',retention_days:30,system_information:'ForgeGuard Node-RED snapshot'}};\n    delete msg._forgeguard;\n    return msg;\n} catch (error) {\n    node.warn('Mobius snapshot verification failed; returning unavailable.');\n    msg.statusCode = 503; msg.payload = unavailable('Mobius telemetry could not be verified against bridge state.'); delete msg._forgeguard; return msg;\n}",
+    "outputs": 1,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 1050,
+    "y": 80,
+    "wires": [
+      [
+        "fg-http-response"
+      ]
+    ]
+  },
+  {
+    "id": "fg-snapshot-unavailable",
+    "type": "function",
+    "z": "fg-tab",
+    "name": "Return unavailable snapshot",
+    "func": "if (!msg.payload || typeof msg.payload !== \"object\") msg.payload = {source:\"unavailable\",is_mock:false,verified:false,notice:\"Mobius snapshot is unavailable.\",generated_at:new Date().toISOString(),devices:[],security_events:[],detections:[],audit_events:[],system:{mode:\"UNAVAILABLE\",pipeline:\"not_connected\",pipeline_label:\"Mobius snapshot unavailable\",services:[{name:\"Mobius CSE\",state:\"unavailable\",source:\"snapshot retrieval\"}]},analytics:{incident_count:0},grafana:{configured:true,url:null,source:\"unavailable\"}}; msg.statusCode = 503; return msg;",
+    "outputs": 1,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 750,
+    "y": 180,
+    "wires": [
+      [
+        "fg-http-response"
+      ]
+    ]
+  },
+  {
+    "id": "fg-http-catch",
+    "type": "catch",
+    "z": "fg-tab",
+    "name": "Catch Mobius retrieval failures",
+    "scope": [
+      "fg-mobius-http"
+    ],
+    "uncaught": false,
+    "x": 760,
+    "y": 260,
+    "wires": [
+      [
+        "fg-mobius-error"
+      ]
+    ]
+  },
+  {
+    "id": "fg-mobius-error",
+    "type": "function",
+    "z": "fg-tab",
+    "name": "Return safe Mobius unavailable response",
+    "func": "node.warn(\"Mobius retrieval failed; returning unavailable without logging request headers.\"); msg.statusCode=503; msg.payload={source:\"unavailable\",is_mock:false,verified:false,notice:\"Mobius ContentInstance retrieval is unavailable.\",generated_at:new Date().toISOString(),devices:[],security_events:[],detections:[],audit_events:[],system:{mode:\"UNAVAILABLE\",pipeline:\"not_connected\",pipeline_label:\"Mobius is unavailable\",services:[{name:\"Mobius CSE\",state:\"unavailable\",source:\"direct retrieval\"},{name:\"Node-RED\",state:\"available\",source:\"local flow\"}]},analytics:{incident_count:0},grafana:{configured:true,url:null,source:\"unavailable\"}}; return msg;",
+    "outputs": 1,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 1050,
+    "y": 260,
+    "wires": [
+      [
+        "fg-http-response"
+      ]
+    ]
+  }
+]

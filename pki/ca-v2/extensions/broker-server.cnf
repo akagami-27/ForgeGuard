@@ -1,0 +1,13 @@
+# Do not sign until broker_san contains a verified hostname and/or private IP.
+[ v3_server ]
+basicConstraints = critical,CA:FALSE
+subjectKeyIdentifier = hash
+authorityKeyIdentifier = keyid,issuer
+keyUsage = critical,digitalSignature,keyEncipherment
+extendedKeyUsage = serverAuth
+subjectAltName = @broker_san
+
+[ broker_san ]
+# Required before issuance. Add only verified values, for example:
+# DNS.1 = broker.<friend-lan-domain>
+# IP.1 = <friend-laptop-private-ip>

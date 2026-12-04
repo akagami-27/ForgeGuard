@@ -1,0 +1,4 @@
+[mysqld]
+innodb_flush_log_at_trx_commit=1
+transaction_isolation=REPEATABLE-READ
+max_connections=700

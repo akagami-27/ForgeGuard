@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#08111f">
+    <meta name="description" content="ForgeGuard machine telemetry and security monitoring dashboard">
+    <title>ForgeGuard | Security Operations</title>
+    <link rel="stylesheet" href="/assets/styles.css">
+    <script src="/assets/app.js" defer></script>
+  </head>
+  <body>
+    <a class="skip-link" href="#main-content">Skip to dashboard</a>
+    <div class="app-shell">
+      <aside class="sidebar" id="sidebar" aria-label="Primary navigation">
+        <div class="brand">
+          <div class="brand-mark" aria-hidden="true"><span>F</span><i></i></div>
+          <div><strong>FORGE<span>GUARD</span></strong><small>INDUSTRIAL SECURITY</small></div>
+        </div>
+        <div class="workspace-label">WORKSPACE</div>
+        <nav class="nav-list" id="navigation"></nav>
+        <div class="sidebar-bottom">
+          <div class="sidebar-status"><span class="status-dot amber"></span><div><strong>DEMO ENVIRONMENT</strong><small>Live pipeline disconnected</small></div></div>
+          <div class="sidebar-footer"><span>ForgeGuard dashboard</span><span>Phase 3 · Preview</span></div>
+        </div>
+      </aside>
+
+      <div class="main-column">
+        <header class="topbar">
+          <button class="mobile-menu" id="mobile-menu" type="button" aria-label="Open navigation" aria-expanded="false">☰</button>
+          <div class="topbar-context"><span class="eyebrow">SECURITY OPERATIONS CENTER</span><span class="context-separator">/</span><span id="current-section">Overview</span></div>
+          <div class="topbar-actions">
+            <span class="mode-pill" id="mode-pill"><span class="status-dot amber"></span> <span id="mode-label">MOCK DATA</span></span>
+            <button class="icon-button" id="refresh-button" type="button" aria-label="Refresh dashboard data" title="Refresh dashboard data">↻</button>
+            <div class="operator-chip"><span class="operator-avatar">FG</span><span><strong>Local preview</strong><small>Read-only</small></span></div>
+          </div>
+        </header>
+
+        <div class="demo-banner" role="status">
+          <span class="banner-icon" id="banner-icon" aria-hidden="true">!</span>
+          <div><strong id="banner-title">Demo data only</strong><span id="banner-description">Synthetic readings and security scenarios below are not live telemetry or real incidents.</span></div>
+          <span class="banner-source" id="banner-source">SOURCE · MOCK PROVIDER</span>
+        </div>
+
+        <main id="main-content" tabindex="-1">
+          <div id="page-content" aria-live="polite" aria-busy="true">
+            <section class="loading-state"><div class="spinner" aria-hidden="true"></div><h1>Loading dashboard</h1><p>Connecting to the local dashboard API…</p></section>
+          </div>
+        </main>
+        <footer class="page-footer"><span>ForgeGuard · Local dashboard preview</span><span id="footer-source">Data source: mock</span><span id="last-updated">Updated —</span></footer>
+      </div>
+    </div>
+    <div class="mobile-backdrop" id="mobile-backdrop" hidden></div>
+  </body>
+</html>

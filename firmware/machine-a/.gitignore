@@ -1,0 +1,7 @@
+# Local provisioning material and firmware artifacts must stay out of Git.
+/forgeguard_secrets.h
+*.bin
+*.elf
+*.map
+*.hex
+.pio/

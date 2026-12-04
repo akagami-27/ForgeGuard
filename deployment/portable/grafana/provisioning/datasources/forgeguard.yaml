@@ -1,0 +1,14 @@
+apiVersion: 1
+datasources:
+  - name: ForgeGuard Node-RED Snapshot
+    uid: forgeguard-snapshot
+    type: yesoreyeram-infinity-datasource
+    access: proxy
+    url: http://nodered:1880
+    isDefault: true
+    editable: false
+    jsonData:
+      timeoutInSeconds: 5
+      allowedHosts:
+        - http://nodered:1880
+      global_queries: []

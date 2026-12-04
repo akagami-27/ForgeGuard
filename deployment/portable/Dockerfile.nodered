@@ -1,0 +1,6 @@
+FROM nodered/node-red:5.0.10
+USER root
+RUN cd /data && npm install --omit=dev --no-save better-sqlite3@11.10.0
+COPY deployment/portable/nodered/settings.js /data/settings.js
+COPY deployment/portable/nodered/flows.json /data/flows.json
+USER node-red

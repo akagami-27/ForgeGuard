@@ -1,0 +1,11 @@
+# ==========================================
+# ForgeGuard Lab 3 - MQTT Access Control
+# ==========================================
+
+# Sensor-specific topic permissions
+
+# Each sensor can publish to its own telemetry topic
+pattern write devices/%u/telemetry
+
+# Each sensor can read its own device namespace
+pattern read devices/%u/#

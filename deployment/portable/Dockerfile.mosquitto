@@ -1,0 +1,14 @@
+# Compile the small ACL callback against Mosquitto's plugin headers, then copy
+# only the shared object into the exact pinned broker runtime image.
+FROM eclipse-mosquitto:2.0.23 AS plugin-build
+USER root
+RUN apk add --no-cache build-base mosquitto-dev=2.1.2-r1
+COPY deployment/portable/mosquitto/subscribe_guard.c /tmp/subscribe_guard.c
+RUN cc -std=c11 -O2 -Wall -Wextra -Werror -fPIC -shared \
+    -I/usr/include -o /usr/lib/mosquitto_subscribe_guard.so \
+    /tmp/subscribe_guard.c
+
+FROM eclipse-mosquitto:2.0.23
+USER root
+COPY --from=plugin-build /usr/lib/mosquitto_subscribe_guard.so /usr/lib/mosquitto_subscribe_guard.so
+RUN chmod 0555 /usr/lib/mosquitto_subscribe_guard.so

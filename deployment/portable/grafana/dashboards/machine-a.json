@@ -1,0 +1,271 @@
+{
+  "id": null,
+  "uid": "forgeguard-machine-a",
+  "title": "ForgeGuard \u2014 Machine A Monitoring",
+  "tags": [
+    "forgeguard",
+    "physical-device"
+  ],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "15s",
+  "panels": [
+    {
+      "id": 1,
+      "type": "timeseries",
+      "title": "Temperature history (\u00b0C)",
+      "datasource": {
+        "type": "yesoreyeram-infinity-datasource",
+        "uid": "forgeguard-snapshot"
+      },
+      "gridPos": {
+        "h": 9,
+        "w": 12,
+        "x": 0,
+        "y": 0
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "type": "json",
+          "source": "url",
+          "url": "http://nodered:1880/api/v1/snapshot",
+          "format": "table",
+          "parser": "backend",
+          "root_selector": "devices[0].history",
+          "columns": [
+            {
+              "selector": "timestamp",
+              "text": "Time",
+              "type": "timestamp"
+            },
+            {
+              "selector": "temperature_c",
+              "text": "Temperature \u00b0C",
+              "type": "number"
+            }
+          ],
+          "url_options": {
+            "method": "GET"
+          }
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "type": "timeseries",
+      "title": "Vibration history (m/s\u00b2 RMS)",
+      "datasource": {
+        "type": "yesoreyeram-infinity-datasource",
+        "uid": "forgeguard-snapshot"
+      },
+      "gridPos": {
+        "h": 9,
+        "w": 12,
+        "x": 12,
+        "y": 0
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "type": "json",
+          "source": "url",
+          "url": "http://nodered:1880/api/v1/snapshot",
+          "format": "table",
+          "parser": "backend",
+          "root_selector": "devices[0].history",
+          "columns": [
+            {
+              "selector": "timestamp",
+              "text": "Time",
+              "type": "timestamp"
+            },
+            {
+              "selector": "vibration_rms_m_s2",
+              "text": "Vibration m/s\u00b2",
+              "type": "number"
+            }
+          ],
+          "url_options": {
+            "method": "GET"
+          }
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "Latest temperature (\u00b0C)",
+      "datasource": {
+        "type": "yesoreyeram-infinity-datasource",
+        "uid": "forgeguard-snapshot"
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 6,
+        "x": 0,
+        "y": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "type": "json",
+          "source": "url",
+          "url": "http://nodered:1880/api/v1/snapshot",
+          "format": "table",
+          "parser": "backend",
+          "root_selector": "devices[0].latest",
+          "columns": [
+            {
+              "selector": "temperature_c",
+              "text": "Temperature",
+              "type": "number"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "Latest vibration (m/s\u00b2)",
+      "datasource": {
+        "type": "yesoreyeram-infinity-datasource",
+        "uid": "forgeguard-snapshot"
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 6,
+        "x": 6,
+        "y": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "type": "json",
+          "source": "url",
+          "url": "http://nodered:1880/api/v1/snapshot",
+          "format": "table",
+          "parser": "backend",
+          "root_selector": "devices[0].latest",
+          "columns": [
+            {
+              "selector": "vibration_rms_m_s2",
+              "text": "Vibration",
+              "type": "number"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "type": "stat",
+      "title": "Device connectivity",
+      "datasource": {
+        "type": "yesoreyeram-infinity-datasource",
+        "uid": "forgeguard-snapshot"
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 6,
+        "x": 12,
+        "y": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "type": "json",
+          "source": "url",
+          "url": "http://nodered:1880/api/v1/snapshot",
+          "format": "table",
+          "parser": "backend",
+          "root_selector": "devices[0]",
+          "columns": [
+            {
+              "selector": "connectivity",
+              "text": "State",
+              "type": "string"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "type": "stat",
+      "title": "Last telemetry received (UTC)",
+      "datasource": {
+        "type": "yesoreyeram-infinity-datasource",
+        "uid": "forgeguard-snapshot"
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 6,
+        "x": 18,
+        "y": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "type": "json",
+          "source": "url",
+          "url": "http://nodered:1880/api/v1/snapshot",
+          "format": "table",
+          "parser": "backend",
+          "root_selector": "devices[0]",
+          "columns": [
+            {
+              "selector": "last_seen",
+              "text": "Last seen",
+              "type": "timestamp"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "type": "stat",
+      "title": "Device source classification",
+      "datasource": {
+        "type": "yesoreyeram-infinity-datasource",
+        "uid": "forgeguard-snapshot"
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 24,
+        "x": 0,
+        "y": 13
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "type": "json",
+          "source": "url",
+          "url": "http://nodered:1880/api/v1/snapshot",
+          "format": "table",
+          "parser": "backend",
+          "root_selector": "devices[0]",
+          "columns": [
+            {
+              "selector": "device_type",
+              "text": "Device source",
+              "type": "string"
+            }
+          ],
+          "url_options": {
+            "method": "GET"
+          }
+        }
+      ]
+    }
+  ],
+  "templating": {
+    "list": []
+  },
+  "annotations": {
+    "list": []
+  }
+}
