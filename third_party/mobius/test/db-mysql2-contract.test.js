@@ -8,6 +8,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
+const Module = require('node:module');
 
 const ROOT = path.join(__dirname, '..');
 const ADAPTER_SRC = fs.readFileSync(path.join(ROOT, 'mobius', 'db', 'mysql.js'), 'utf8');
@@ -17,6 +18,80 @@ function loadAdapter() {
     delete require.cache[require.resolve('../mobius/db/mysql')];
     return require('../mobius/db/mysql');
 }
+
+function loadAdapterWithPool(pool, onCreatePool) {
+    const resolved = require.resolve('../mobius/db/mysql');
+    delete require.cache[resolved];
+    const originalLoad = Module._load;
+    Module._load = function (request, parent, isMain) {
+        if (request === 'mysql2') { return { createPool: function (options) { if (onCreatePool) { onCreatePool(options); } return pool; } }; }
+        return originalLoad.call(this, request, parent, isMain);
+    };
+    try { return require(resolved); }
+    finally { Module._load = originalLoad; }
+}
+
+test('connect passes the configured pinned MySQL public key to mysql2', function () {
+    const dir = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'mobius-mysql-pin-'));
+    const keyPath = path.join(dir, 'server-public-key.pem');
+    const key = Buffer.from('-----BEGIN PUBLIC KEY-----\nTEST-PUBLIC-KEY\n-----END PUBLIC KEY-----\n');
+    fs.writeFileSync(keyPath, key);
+    const oldKeyPath = process.env.FORGEGUARD_DB_SERVER_PUBLIC_KEY_FILE;
+    process.env.FORGEGUARD_DB_SERVER_PUBLIC_KEY_FILE = keyPath;
+    let options;
+    try {
+        const adapter = loadAdapterWithPool({ getConnection: function (callback) { callback(null, {}); } }, function (poolOptions) {
+            options = poolOptions;
+        });
+        adapter.connect(function (code) { assert.strictEqual(code, '1'); });
+    } finally {
+        if (oldKeyPath === undefined) { delete process.env.FORGEGUARD_DB_SERVER_PUBLIC_KEY_FILE; }
+        else { process.env.FORGEGUARD_DB_SERVER_PUBLIC_KEY_FILE = oldKeyPath; }
+        fs.rmSync(dir, { recursive: true, force: true });
+    }
+
+    assert.ok(Buffer.isBuffer(options.serverPublicKey));
+    assert.deepStrictEqual(options.serverPublicKey, key);
+    assert.strictEqual(options.allowPublicKeyRetrieval, undefined);
+});
+
+test('getConnection keeps the legacy failure code and logs only structured driver diagnostics', function () {
+    const driverError = Object.assign(new Error('password=must-not-appear'), {
+        code: 'ECONNREFUSED', errno: -111, sqlState: '08001'
+    });
+    const adapter = loadAdapterWithPool({
+        getConnection: function (callback) { callback(driverError, null); }
+    });
+    const lines = [];
+    const originalError = console.error;
+    console.error = function (line) { lines.push(String(line)); };
+    try {
+        adapter.connect(function (code) { assert.strictEqual(code, '1'); });
+        adapter.getConnection(function (code, connection) {
+            assert.strictEqual(code, '500-5');
+            assert.strictEqual(connection, undefined);
+        });
+    } finally { console.error = originalError; }
+
+    assert.strictEqual(lines.length, 1);
+    assert.match(lines[0], /getConnection failed/);
+    assert.match(lines[0], /"code":"ECONNREFUSED"/);
+    assert.match(lines[0], /"errno":-111/);
+    assert.match(lines[0], /"sqlState":"08001"/);
+    assert.doesNotMatch(lines[0], /must-not-appear|password/i);
+});
+
+test('getConnection passes successful acquisitions through unchanged', function () {
+    const handle = { release: function () {} };
+    const adapter = loadAdapterWithPool({
+        getConnection: function (callback) { callback(null, handle); }
+    });
+    adapter.connect(function (code) { assert.strictEqual(code, '1'); });
+    adapter.getConnection(function (code, connection) {
+        assert.strictEqual(code, '200');
+        assert.strictEqual(connection, handle);
+    });
+});
 
 /* Keeps executable lines only, so option names quoted in comments are ignored. */
 function liveLines(src) {

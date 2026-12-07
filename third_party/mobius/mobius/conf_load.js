@@ -151,6 +151,11 @@ function apply_conf(conf) {
         global.use_mqtt_port = '8883';
     }
     applied.mqttPort = global.use_mqtt_port;   // with enable the derived 8883 is recorded; the CLI shows it as derived
+    var mqtt_noti_raw = (typeof process.env.MOBIUS_MQTT_NOTIFICATION === 'string' && process.env.MOBIUS_MQTT_NOTIFICATION !== '')
+        ? process.env.MOBIUS_MQTT_NOTIFICATION
+        : conf.mqttNotification;
+    global.use_mqtt_notification = (mqtt_noti_raw === 'disable') ? 'disable' : 'enable';
+    applied.mqttNotification = global.use_mqtt_notification;
 
     // Despite its name this is the default policy for resources without acpi, not whether ACP is used.
     global.useaccesscontrolpolicy = conf.defaultAccessPolicy || 'disable';

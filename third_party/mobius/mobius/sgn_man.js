@@ -29,51 +29,57 @@ global.NOPRINT = 'true';
  *
  * All options are built here. queueQoSZero: false means publishes issued while the broker is unreachable are dropped instead of being queued without bound; the publish callback counts them.
  */
-var MQTT_OPTIONS = {
-    host: use_mqtt_broker,
-    port: use_mqtt_port,
-    protocol: (use_secure === 'disable') ? 'mqtt' : 'mqtts',
-    protocolId: 'MQTT',
-    protocolVersion: 4,
-    clean: true,
-    keepalive: 10,
-    reconnectPeriod: 2000,
-    connectTimeout: 2000,
-    queueQoSZero: false
-};
+var sgn_mqtt_client = null;
 
-if (use_secure !== 'disable') {
-    MQTT_OPTIONS.key  = fs.readFileSync('./server-key.pem');
-    MQTT_OPTIONS.cert = fs.readFileSync('./server-crt.pem');
-    MQTT_OPTIONS.rejectUnauthorized = false;
+if (typeof use_mqtt_notification === 'undefined' || use_mqtt_notification !== 'disable') {
+    var MQTT_OPTIONS = {
+        host: use_mqtt_broker,
+        port: use_mqtt_port,
+        protocol: (use_secure === 'disable') ? 'mqtt' : 'mqtts',
+        protocolId: 'MQTT',
+        protocolVersion: 4,
+        clean: true,
+        keepalive: 10,
+        reconnectPeriod: 2000,
+        connectTimeout: 2000,
+        queueQoSZero: false
+    };
+
+    if (use_secure !== 'disable') {
+        MQTT_OPTIONS.key  = fs.readFileSync('./server-key.pem');
+        MQTT_OPTIONS.cert = fs.readFileSync('./server-crt.pem');
+        MQTT_OPTIONS.rejectUnauthorized = false;
+    }
+
+    sgn_mqtt_client = mqtt.connect(MQTT_OPTIONS);
+
+    sgn_mqtt_client.on('connect', function () {
+        console.log('sgn_mqtt_client is connected');
+    });
+
+    sgn_mqtt_client.on('error', function (err) {
+        console.log('[sgn_mqtt_client] error: ' + (err ? err.message : ''));
+        // reconnectPeriod makes the client reconnect on its own; the reference is kept.
+    });
+
+    /* Connection loss is made visible: the broker going away produces 'offline' / 'close', not 'error'. queue.length is logged; with queueQoSZero: false it is 0 unless non-publish packets are pending. */
+    sgn_mqtt_client.on('offline', function () {
+        console.error('[sgn_mqtt_client] offline — 브로커와 끊겼다. ' +
+                      '재연결까지 오는 알림은 버려진다 (queue=' +
+                      (sgn_mqtt_client.queue ? sgn_mqtt_client.queue.length : '?') + ')');
+    });
+
+    sgn_mqtt_client.on('close', function () {
+        console.error('[sgn_mqtt_client] close — 연결이 닫혔다');
+    });
+
+    sgn_mqtt_client.on('reconnect', function () {
+        console.error('[sgn_mqtt_client] reconnect — 재연결 시도 (queue=' +
+                      (sgn_mqtt_client.queue ? sgn_mqtt_client.queue.length : '?') + ')');
+    });
+} else {
+    console.log('[sgn_mqtt_client] disabled by configuration (mqttNotification=disable)');
 }
-
-var sgn_mqtt_client = mqtt.connect(MQTT_OPTIONS);
-
-sgn_mqtt_client.on('connect', function () {
-    console.log('sgn_mqtt_client is connected');
-});
-
-sgn_mqtt_client.on('error', function (err) {
-    console.log('[sgn_mqtt_client] error: ' + (err ? err.message : ''));
-    // reconnectPeriod makes the client reconnect on its own; the reference is kept.
-});
-
-/* Connection loss is made visible: the broker going away produces 'offline' / 'close', not 'error'. queue.length is logged; with queueQoSZero: false it is 0 unless non-publish packets are pending. */
-sgn_mqtt_client.on('offline', function () {
-    console.error('[sgn_mqtt_client] offline — 브로커와 끊겼다. ' +
-                  '재연결까지 오는 알림은 버려진다 (queue=' +
-                  (sgn_mqtt_client.queue ? sgn_mqtt_client.queue.length : '?') + ')');
-});
-
-sgn_mqtt_client.on('close', function () {
-    console.error('[sgn_mqtt_client] close — 연결이 닫혔다');
-});
-
-sgn_mqtt_client.on('reconnect', function () {
-    console.error('[sgn_mqtt_client] reconnect — 재연결 시도 (queue=' +
-                  (sgn_mqtt_client.queue ? sgn_mqtt_client.queue.length : '?') + ')');
-});
 
 /*
  * Notification result classification. Results are logged only; nothing is stored and no policy is applied.

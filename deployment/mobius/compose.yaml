@@ -11,6 +11,8 @@ services:
       FORGEGUARD_DB_HOST: mysql
       FORGEGUARD_DB_PORT: "3306"
       FORGEGUARD_DB_USER: mobius_runtime
+      FORGEGUARD_DB_SERVER_PUBLIC_KEY_FILE: /run/forgeguard/mysql-server-public-key.pem
+      MOBIUS_MQTT_NOTIFICATION: disable
     volumes:
       - type: bind
         source: ./config/conf.json
@@ -21,6 +23,12 @@ services:
       - type: bind
         source: ./config/conf.seal.json
         target: /opt/mobius/conf.seal.json
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./mysql-server-public-key.pem
+        target: /run/forgeguard/mysql-server-public-key.pem
         read_only: true
         bind:
           create_host_path: false

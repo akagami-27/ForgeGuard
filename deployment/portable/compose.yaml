@@ -12,6 +12,9 @@ services:
       - no-new-privileges:true
     cap_drop:
       - ALL
+    cap_add:
+      - SETGID
+      - SETUID
     tmpfs:
       - /tmp
     ports:
@@ -79,6 +82,9 @@ services:
       - no-new-privileges:true
     cap_drop:
       - ALL
+    cap_add:
+      - SETGID
+      - SETUID
     tmpfs:
       - /tmp
     environment:
@@ -140,6 +146,9 @@ services:
       - no-new-privileges:true
     cap_drop:
       - ALL
+    cap_add:
+      - SETGID
+      - SETUID
     environment:
       FORGEGUARD_MOBIUS_CIN_URL: ${FORGEGUARD_MOBIUS_CIN_URL:?Set the operator-provisioned Machine A telemetry container URL in .env}
       FORGEGUARD_NODE_RED_ORIGIN_FILE: /run/secrets/nodered_mobius_origin
@@ -153,6 +162,7 @@ services:
       - nodered_mobius_origin
     networks:
       - app_private
+      - grafana_ingress
       - mobius_api
     # Snapshot API is implemented; no editor or API host port is published.
     healthcheck:
@@ -178,6 +188,11 @@ services:
       - no-new-privileges:true
     cap_drop:
       - ALL
+    cap_add:
+      - SETGID
+      - SETUID
+    group_add:
+      - "472"
     environment:
       GF_SECURITY_ADMIN_PASSWORD__FILE: /run/secrets/grafana_admin_password
       GF_USERS_ALLOW_SIGN_UP: "false"
@@ -208,6 +223,7 @@ services:
         condition: service_healthy
     networks:
       - app_private
+      - grafana_ingress
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://127.0.0.1:3000/api/health"]
       interval: 20s
@@ -228,7 +244,7 @@ services:
       FORGEGUARD_GRAFANA_BROWSER_URL: http://127.0.0.1:3000
     ports:
       - target: 8765
-        published: "8765"
+        published: "8766"
         host_ip: 127.0.0.1
         protocol: tcp
     volumes:
@@ -243,6 +259,7 @@ services:
         condition: service_healthy
     networks:
       - app_private
+      - grafana_ingress
     healthcheck:
       test:
         - CMD
@@ -274,6 +291,10 @@ networks:
   app_private:
     name: forgeguard_portable_app
     internal: true
+  grafana_ingress:
+    name: forgeguard_portable_grafana_ingress
+    driver: bridge
+    internal: false
   mobius_api:
     name: forgeguard_portable_mobius_api
     internal: true

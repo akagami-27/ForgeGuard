@@ -5,6 +5,7 @@
 var mysql = require('mysql2');
 var once = require('../once');
 var path = require('path');
+var fs = require('fs');
 
 var pool = null;
 
@@ -135,7 +136,27 @@ exports.connect = function (callback) {
     var queue = (typeof global.use_db_queue_limit === 'number')
         ? global.use_db_queue_limit : 0;
 
-    pool = mysql.createPool({
+    // mysql2 refuses to retrieve the caching_sha2_password RSA key over an
+    // unencrypted connection unless the caller explicitly accepts key
+    // substitution. ForgeGuard pins the MySQL server's public key instead.
+    // The key is public; keep its path configurable for other deployments.
+    var serverPublicKey;
+    var serverPublicKeyFile = process.env.FORGEGUARD_DB_SERVER_PUBLIC_KEY_FILE;
+    if (serverPublicKeyFile) {
+        try {
+            serverPublicKey = fs.readFileSync(serverPublicKeyFile);
+            if (!/^-----BEGIN (?:RSA )?PUBLIC KEY-----/.test(serverPublicKey.toString('ascii'))) {
+                console.error('[db/mysql] invalid FORGEGUARD_DB_SERVER_PUBLIC_KEY_FILE; expected a PEM public key');
+                return callback('500-5');
+            }
+        }
+        catch (err) {
+            console.error('[db/mysql] unable to read FORGEGUARD_DB_SERVER_PUBLIC_KEY_FILE ' + JSON.stringify({ code: (err && err.code) || null }));
+            return callback('500-5');
+        }
+    }
+
+    var poolOptions = {
         host: host,
         port: port,
         user: user,
@@ -157,7 +178,9 @@ exports.connect = function (callback) {
 
         // charset: the drivers' default connection charsets differ (mysqljs utf8mb3, mysql2 utf8mb4). The schema is utf8mb3 (DEFAULT CHARSET=utf8); a utf8mb4 connection would make a 4-byte character in a discovery filter fail with ER_CANT_AGGREGATE_2COLLATIONS instead of matching nothing. Remove this line when the schema moves to utf8mb4.
         charset: 'UTF8_GENERAL_CI'
-    });
+    };
+    if (serverPublicKey) { poolOptions.serverPublicKey = serverPublicKey; }
+    pool = mysql.createPool(poolOptions);
 
     // One log line saying where the pool will connect; the password is not logged. createPool opens no socket, so this says 'will connect', not 'connected'; a real failure surfaces at the first getConnection.
     console.log('[db/mysql] pool ' + user + '@' + host + ':' + port + '/' + ((typeof conf.dbName === 'string' && conf.dbName) ? conf.dbName : DATABASE) +
@@ -173,7 +196,20 @@ exports.getConnection = function (callback) {
         return;
     }
     pool.getConnection(function (err, connection) {
-        if (err || !connection) { callback('500-5'); }
+        if (err || !connection) {
+            // The facade intentionally keeps the legacy 500-5 callback contract,
+            // but retain non-secret driver diagnostics so intermittent
+            // acquisition failures can be distinguished from pool creation.
+            // Do not log err.message: driver messages can contain connection
+            // coordinates or other configuration supplied by the caller.
+            var diagnostic = {
+                code: (err && err.code) || null,
+                errno: (err && err.errno) || null,
+                sqlState: (err && err.sqlState) || null
+            };
+            console.error('[db/mysql] getConnection failed ' + JSON.stringify(diagnostic));
+            callback('500-5');
+        }
         else { callback('200', connection); }
     });
 };
