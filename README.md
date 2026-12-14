@@ -30,6 +30,30 @@ evidence of live hardware telemetry.
 - [Mobius MySQL operations](third_party/mobius/FORGEGUARD-MYSQL.md)
 - [Mobius creator authorization patch](third_party/mobius/FORGEGUARD-CREATOR-AUTHORIZATION.md)
 
+## Screenshots
+
+### ForgeGuard dashboard
+
+| Overview | Machine monitoring |
+|---|---|
+| ![Dashboard overview](docs/screenshots/dashboard/overview.png) | ![Machine monitoring](docs/screenshots/dashboard/machine-monitoring.png) |
+
+| Live telemetry | Security events |
+|---|---|
+| ![Live telemetry](docs/screenshots/dashboard/live-telemetry.png) | ![Security events](docs/screenshots/dashboard/security-events.png) |
+
+| Analytics report | Exported report |
+|---|---|
+| ![Analytics report](docs/screenshots/dashboard/analytics-report.png) | ![Exported report](docs/screenshots/dashboard/exported-report.png) |
+
+![System settings](docs/screenshots/dashboard/system-settings.png)
+
+### Grafana monitoring
+
+| Machine monitoring | Security monitoring |
+|---|---|
+| ![Grafana machine monitoring](docs/screenshots/grafana/machine-monitoring.png) | ![Grafana security monitoring](docs/screenshots/grafana/security-monitoring.png) |
+
 ## Current verification status
 
 The repository contains the Node-RED snapshot flow, Grafana provisioning,
