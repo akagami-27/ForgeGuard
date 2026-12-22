@@ -1,0 +1,47 @@
+FORGEGUARD LAB 4 - RUNTIME AUDIT
+Timestamp: 2026-11-16T20:27:49+08:00 (Asia/Kuala_Lumpur)
+Read-only; no service, network, account, or firewall changes were made.
+
+Commands executed in this session:
+  systemctl is-active mosquitto ssh fail2ban
+  ss -ltn
+  id auditor
+  id akagami
+  docker ps --format '{{.Names}} {{.Status}}'
+  command -v lynis
+  command -v ufw
+
+Observed output:
+mosquitto: active
+ssh: inactive
+fail2ban: inactive
+
+TCP LISTEN sockets:
+10.255.255.254:53
+127.0.0.53:53
+127.0.0.54:53
+127.0.0.1:1883
+127.0.0.1:1884
+
+No TCP listener on 127.0.0.1:8883 was observed.
+
+Account group output:
+uid=1002(auditor) gid=1002(auditor) groups=1002(auditor),4(adm),100(users),999(systemd-journal)
+uid=1000(akagami) gid=1000(akagami) groups=1000(akagami),4(adm),24(cdrom),27(sudo),30(dip),46(plugdev),100(users),1001(docker)
+
+Docker container status:
+forgeguard-server-test Up 58 minutes
+forgeguard-iot-test Up 59 minutes
+
+Tools:
+Lynis executable: /usr/sbin/lynis
+UFW: command not found
+
+Additional state supplied by the project owner from privileged terminal checks (not re-executed in this session): Mosquitto main config enables per_listener_settings and includes /etc/mosquitto/conf.d; the three listener configuration files and their paths/permissions were inspected; the Lab 3 config passed an isolated startup test using temporary ports; broker certificate verification and broker certificate/private-key public-key match passed. These supplied results are not a fresh configuration read by this process.
+
+Limitations:
+- Host firewall enforcement could not be inspected from this session because sudo authorization is not available here. Absence of the ufw command does not establish that no nftables/iptables rules exist.
+- Auditor journal read and sudo denial were previously reported by the owner; this session verified group membership only.
+- Package SBOMs and the saved Lynis scan are existing evidence, not regenerated during this runtime check.
+- No Mobius server, bridge application, or dashboard service was verified as deployed.
+- Docker network isolation evidence concerns the two ForgeGuard test containers only; it does not prove a complete gateway firewall or routed conduit.

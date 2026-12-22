@@ -1,7 +1,7 @@
 {
   "id": null,
   "uid": "forgeguard-security",
-  "title": "ForgeGuard \u2014 Security Monitoring",
+  "title": "ForgeGuard — Security Monitoring",
   "tags": [
     "forgeguard",
     "security"
@@ -65,7 +65,10 @@
               "text": "Synthetic test record",
               "type": "string"
             }
-          ]
+          ],
+          "url_options": {
+            "method": "GET"
+          }
         }
       ]
     },
@@ -118,7 +121,10 @@
               "text": "Synthetic test record",
               "type": "string"
             }
-          ]
+          ],
+          "url_options": {
+            "method": "GET"
+          }
         }
       ]
     },
@@ -176,7 +182,10 @@
               "text": "Synthetic test record",
               "type": "string"
             }
-          ]
+          ],
+          "url_options": {
+            "method": "GET"
+          }
         }
       ]
     }

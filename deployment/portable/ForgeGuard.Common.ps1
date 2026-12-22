@@ -92,8 +92,9 @@ function Test-FGLocalService {
 }
 
 function Show-FGLocalUrls {
-    Write-Output 'Local dashboard: http://127.0.0.1:8765'
-    Write-Output 'Local Grafana:   http://127.0.0.1:3000'
-    [void](Test-FGLocalService -Name 'Dashboard API' -Url 'http://127.0.0.1:8765/overview')
+    # Compose publishes container port 8765 on host loopback port 8766.
+    Write-Output 'Portable dashboard: http://127.0.0.1:8766'
+    Write-Output 'Local Grafana:       http://127.0.0.1:3000'
+    [void](Test-FGLocalService -Name 'Portable dashboard API' -Url 'http://127.0.0.1:8766/overview')
     [void](Test-FGLocalService -Name 'Grafana health API' -Url 'http://127.0.0.1:3000/api/health')
 }

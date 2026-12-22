@@ -7,6 +7,14 @@ services:
       context: ../..
       dockerfile: deployment/portable/Dockerfile.mosquitto
     restart: unless-stopped
+    # Run as the image's unprivileged broker account. This avoids the
+    # entrypoint's root-only recursive chown, which cannot work with the
+    # deliberately read-only configuration mounts.
+    user: "1883:1883"
+    # The external broker key is group-readable by the dedicated host
+    # operator group (GID 1000); retain that supplementary group after drop.
+    group_add:
+      - "1000"
     read_only: true
     security_opt:
       - no-new-privileges:true
@@ -19,8 +27,8 @@ services:
       - /tmp
     ports:
       - target: 8883
-        published: "8883"
-        host_ip: ${FORGEGUARD_MQTT_BIND_ADDRESS:?Set the friend's verified private LAN address in .env}
+        published: 8883
+        host_ip: ${FORGEGUARD_MQTT_BIND_ADDRESS:?Set the verified private LAN address in .env}
         protocol: tcp
     volumes:
       - type: bind
@@ -57,6 +65,7 @@ services:
       - broker_key
     networks:
       - mqtt_private
+      - mqtt_ingress
     healthcheck:
       # Listener readiness only; mTLS and ACL behavior need acceptance tests.
       test: ["CMD-SHELL", "busybox nc -z -w 2 127.0.0.1 8883"]
@@ -285,6 +294,10 @@ volumes:
     name: forgeguard_portable_grafana_data
 
 networks:
+  mqtt_ingress:
+    name: forgeguard_portable_mqtt_ingress
+    driver: bridge
+    internal: false
   mqtt_private:
     name: forgeguard_portable_mqtt
     internal: true

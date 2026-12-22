@@ -1,0 +1,34 @@
+FORGEGUARD LAB 4 - MUTUAL TLS VERIFICATION
+Timestamp: 2026-11-16 (test run after approved Mosquitto restart)
+
+Activation:
+- Mosquitto 2.0.18 service active after restart.
+- Startup log loaded forgeguard-secure.conf, lab1-insecure.conf, and lab3-mtls.conf.
+- Listener 127.0.0.1:8883 opened.
+- No startup configuration, certificate, or ACL errors observed.
+
+Sensor01 existing client test (secure_mqtt_client.py; process-local resolution mapped broker.forgeguard.local to 127.0.0.1 without changing system DNS):
+[PASS] Connected to broker.forgeguard.local:8883
+[PASS] Authenticated identity: sensor01
+[PASS] Subscription accepted: devices/sensor01/#
+[PASS] Telemetry publish acknowledged
+[PASS] Received message on: devices/sensor01/telemetry
+[RESULT] sensor01: ALL TESTS PASSED
+
+Sensor02 existing client test (same process-local resolution technique):
+[PASS] Connected to broker.forgeguard.local:8883
+[PASS] Authenticated identity: sensor02
+[PASS] Subscription accepted: devices/sensor02/#
+[PASS] Telemetry publish acknowledged
+[PASS] Received message on: devices/sensor02/telemetry
+[RESULT] sensor02: ALL TESTS PASSED
+
+Client certificate omitted:
+Command: mosquitto_pub -h 127.0.0.1 -p 8883 --cafile /home/akagami/ForgeGuard-secrets/ca/ca.crt --insecure -t devices/sensor01/telemetry -m no-client-certificate-test
+Client output: Error: The connection was lost.
+Broker log: OpenSSL Error[0]: error:0A0000C7:SSL routines::peer did not return a certificate; Client <unknown> disconnected: Protocol error.
+Result: PASS - TLS client certificate requirement rejected the connection before MQTT authentication.
+
+Hostname note: broker.forgeguard.local did not resolve through the normal WSL resolver during testing. The existing secure client was run with an in-process name-resolution override to loopback. The client still used broker.forgeguard.local for TLS verification; no hosts file or DNS configuration was changed. The mosquitto_pub no-certificate check used --insecure for hostname verification only; CA validation remained configured.
+
+Prior certificate checks are recorded in sensor_certificate_checks.txt. No private key, password, or token contents are included here.

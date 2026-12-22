@@ -14,15 +14,15 @@ delay. Vibration remains reported in `m/s2`.
 ## Libraries and board
 
 - ESP32 Arduino core: supplies `WiFi`, `WiFiClientSecure`, `Wire`, and the ESP32
-  TLS implementation.
+  Preferences (NVS) and TLS implementation.
 - OneWire and DallasTemperature: existing sensor dependencies from V3.
 - ArduinoMqttClient: MQTT 3.1.1 client; V4 requests QoS 1 and checks for the
   publish acknowledgement.
 
-The source does not identify the exact ESP32 board. Select the board matching
-the installed hardware. `ESP32 Dev Module` is only a candidate for a classic
-ESP32-WROOM development board; verify the module and pinout before compiling
-for or flashing a physical device. Pin assignments above are copied from V3.
+Build validation follows the existing V3 Machine A setup and uses the
+ESP32 Dev Module board profile (esp32:esp32:esp32) with the installed
+ESP32 Arduino core 3.3.12. The existing V3 pin assignments are retained; no
+hardware or wiring changes are part of this revision.
 
 ## Local protected configuration
 
@@ -52,8 +52,17 @@ client ID/device ID is `machine-a`, and it publishes non-retained QoS 1 JSON to
 `devices/machine-a/telemetry`. JSON fields are `device_id`, UTC `timestamp`,
 `sequence`, `temperature_c`, `vibration_rms_m_s2`, and `machine_status`. A
 failed sensor measurement is represented as JSON `null` and status `ERROR`;
-the original V3 measurement calculation and units are retained. The sequence
-increments for every sensor-cycle telemetry candidate during the current boot.
+the original V3 measurement calculation and units are retained.
+
+Sequence numbers are reserved in blocks of 256 in ESP32 NVS (namespace
+forgeguard, key seq_hi) before use. A reboot may skip unused values in the
+last reserved block, but cannot reuse a sequence that might already have been
+published. NVS writes occur once per block rather than on every sensor cycle.
+The initial sequence floor in the V4 sketch is 554, matching the database
+checkpoint observed during development; re-check the live bridge checkpoint
+and raise SEQUENCE_INITIAL_FLOOR before first deployment if it has advanced.
+A full flash erase also clears NVS, so repeat this checkpoint check before
+provisioning after an erase.
 
 Wi-Fi association is retried automatically. MQTT reconnect attempts are
 throttled, the TLS handshake has a timeout, and the MQTT operation has a
@@ -83,7 +92,12 @@ sampling math, or units. JSON is assembled from fixed field names and numeric
 values (or `null`), with no externally supplied strings. QoS 1 is explicitly
 requested and failure is reported without terminating the sampling loop.
 
-Arduino CLI/IDE and the required Arduino libraries were not available in the
-inspection environment, and no ESP32/sensor hardware was used. Compilation,
-TLS handshake, broker ACL authorization, sensor readings, and live telemetry
-delivery therefore remain unverified.
+The complete V4 sketch compiled successfully for ESP32 Dev Module using
+ESP32 Arduino core 3.3.12 and the existing installed OneWire, DallasTemperature,
+and ArduinoMqttClient libraries. The build used 1,057,157 bytes (80%) of
+program storage and 50,548 bytes (15%) of dynamic memory. OneWire emitted
+existing third-party compiler warnings; the sketch build completed successfully.
+The sequence reservation helper also passed strict host g++ tests for reboot,
+block reservation, raised floor, NVS write failure, and overflow. No hardware
+was flashed; TLS handshake, broker ACL authorization, sensor readings, and
+live telemetry delivery remain unverified.

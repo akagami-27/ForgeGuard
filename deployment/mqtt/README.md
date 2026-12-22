@@ -1,9 +1,11 @@
 # Secure MQTT preparation for physical Machine A
 
-`mosquitto/config/forgeguard-secure.conf` and
-`mosquitto/acl/forgeguard-secure.acl` are a separate prepared profile. They do
-not replace or restart the lab profile. There is no active Mosquitto service in
-the current deployment.
+This directory documents the earlier standalone secure-MQTT preparation
+profile. The current portable deployment uses the broker configuration under
+`deployment/portable/mosquitto/` and its Compose service instead. Do not treat
+the older standalone profile or its endpoint assumptions as the active
+production configuration. Keep this guide as historical deployment context
+until the standalone profile is deliberately retired.
 
 The prepared listener accepts MQTT only on TLS port 8883, requires a client
 certificate signed by the configured CA, maps its certificate Common Name to

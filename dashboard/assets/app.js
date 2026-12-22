@@ -1,13 +1,11 @@
 const NAV_ITEMS = [
-  ["/overview", "Overview", "OV"],
-  ["/machines", "Machine monitoring", "MM"],
-  ["/telemetry", "Live telemetry", "LT"],
-  ["/security", "Security monitoring", "SM"],
-  ["/attacks", "Attack detection", "AD"],
-  ["/audit", "Audit logs", "AL"],
-  ["/analytics", "Analytics & reports", "AR"],
-  ["/grafana", "Grafana monitoring", "GM"],
-  ["/settings", "System settings", "SS"],
+  ["/overview", "Overview", "◈"],
+  ["/machines", "Machine monitoring", "⚙"],
+  ["/telemetry", "Live telemetry", "⌁"],
+  ["/security", "Security events", "⬡"],
+  ["/analytics", "Analytics & reports", "▥"],
+  ["/grafana", "Grafana monitoring", "◉"],
+  ["/settings", "System settings", "⚙"],
 ];
 
 const RANGE_HOURS = { "24h": 24, "7d": 168, "30d": 720 };
@@ -48,6 +46,21 @@ function deviceSourceLabel(device) {
 function updateSourcePresentation(data) {
   const mock = data.is_mock === true;
   const syntheticPipeline = data.source === "synthetic";
+  const latestDevice = data.devices?.[0];
+  const lastSeenAge = latestDevice ? Date.now() - new Date(latestDevice.last_seen).getTime() : Infinity;
+  const deviceFresh = Number.isFinite(lastSeenAge) && lastSeenAge >= -5000 && lastSeenAge <= 15000;
+  const sidebarDot = document.getElementById("sidebar-status-dot");
+  const sidebarTitle = document.getElementById("sidebar-status-title");
+  const sidebarDetail = document.getElementById("sidebar-status-detail");
+  if (mock || syntheticPipeline) {
+    sidebarTitle.textContent = syntheticPipeline ? "TEST ENVIRONMENT" : "DEMO ENVIRONMENT";
+    sidebarDetail.textContent = syntheticPipeline ? "Synthetic pipeline data" : "Synthetic preview data";
+    sidebarDot.className = "status-dot amber";
+  } else {
+    sidebarTitle.textContent = "LIVE ENVIRONMENT";
+    sidebarDetail.textContent = deviceFresh ? "Physical telemetry receiving" : "Waiting for fresh telemetry";
+    sidebarDot.className = `status-dot ${deviceFresh ? "green" : "amber"}`;
+  }
   const modePill = document.getElementById("mode-pill");
   const banner = document.querySelector(".demo-banner");
   modePill.classList.toggle("live-mode", !mock);
@@ -68,8 +81,8 @@ function navMarkup() {
       <span class="nav-icon" aria-hidden="true">${icon}</span><span>${label}</span>
     </a>`).join("");
   return `<div class="nav-group-label">OPERATIONS</div>${group(NAV_ITEMS.slice(0, 3))}
-    <div class="nav-group-label">SECURITY</div>${group(NAV_ITEMS.slice(3, 6))}
-    <div class="nav-group-label">INSIGHTS & SYSTEM</div>${group(NAV_ITEMS.slice(6))}`;
+    <div class="nav-group-label">SECURITY</div>${group(NAV_ITEMS.slice(3, 4))}
+    <div class="nav-group-label">INSIGHTS & SYSTEM</div>${group(NAV_ITEMS.slice(4))}`;
 }
 
 function routeTitle() {
@@ -77,7 +90,8 @@ function routeTitle() {
 }
 
 function goTo(path, replace = false) {
-  currentPath = NAV_ITEMS.some(([candidate]) => candidate === path) ? path : "/overview";
+  const legacySecurityRoute = ["/attacks", "/audit"].includes(path);
+  currentPath = legacySecurityRoute ? "/security" : NAV_ITEMS.some(([candidate]) => candidate === path) ? path : "/overview";
   if (replace) history.replaceState({}, "", currentPath);
   else history.pushState({}, "", currentPath);
   document.getElementById("navigation").innerHTML = navMarkup();
@@ -120,8 +134,6 @@ function renderPage() {
     "/machines": renderMachines,
     "/telemetry": renderTelemetry,
     "/security": renderSecurity,
-    "/attacks": renderAttacks,
-    "/audit": renderAudit,
     "/analytics": renderAnalytics,
     "/grafana": renderGrafana,
     "/settings": renderSettings,
@@ -135,7 +147,8 @@ function pageHeading(title, subtitle, actions = "") {
 }
 
 function statCard(label, value, detail, icon, tone = "cyan") {
-  return `<article class="stat-card"><div class="stat-top"><span>${escapeHtml(label)}</span><span class="stat-icon ${tone}" aria-hidden="true">${escapeHtml(icon)}</span></div><strong>${escapeHtml(value)}</strong><small>${escapeHtml(detail)}</small></article>`;
+  const symbols = { DV: "▣", TP: "⌁", SE: "⬡", SQ: "№", ON: "●", SH: "✣", "T°": "♨", VR: "〰", ID: "◎", RX: "⇣", TS: "◷", EV: "◈", RJ: "⊘", HI: "⚑", UP: "↗", SC: "▤" };
+  return `<article class="stat-card"><div class="stat-top"><span>${escapeHtml(label)}</span><span class="stat-icon ${tone}" aria-hidden="true">${symbols[icon] || "✧"}</span></div><strong>${escapeHtml(value)}</strong><small>${escapeHtml(detail)}</small></article>`;
 }
 
 function panel(title, subtitle, content, extraClass = "") {
@@ -216,7 +229,8 @@ function chartSvg(device, metric, color, label, unit, range = selectedRange) {
 }
 
 function chartPanel(title, device, metric, color, unit, range = selectedRange) {
-  return panel(title, `${device.name} · ${range} · ${sourceWord("synthetic history", "verified history")}`, chartSvg(device, metric, color, title, unit, range), "chart-panel");
+  const hardwareName = metric === "temperature_c" ? "DS18B20 temperature sensor" : "MPU6050 accelerometer";
+  return panel(title, `${hardwareName} · ${range} · ${sourceWord("synthetic history", "verified history")}`, chartSvg(device, metric, color, title, unit, range), "chart-panel");
 }
 
 function deviceCard(device) {
@@ -237,47 +251,105 @@ function emptyTableRow(colspan, message) {
 
 function compactTelemetryTable(devices) {
   const rows = devices.map((device) => `<tr>
-    <td><span class="table-device"><span class="device-mini">A</span><span><strong>${escapeHtml(device.name)}</strong><small>${deviceSourceLabel(device)} · ${escapeHtml(device.device_id)}</small></span></span></td>
-    <td>${formatMetric(device.latest.temperature_c, 2)} °C</td><td>${formatMetric(device.latest.vibration_rms_m_s2, 3)} m/s2</td>
-    <td class="mono">${escapeHtml(device.latest.sequence)}</td><td>${escapeHtml(formatDate(device.latest.timestamp))}</td><td><span class="${isMock() ? "mock-status" : "severity low"}">${isMock() ? "MOCK OK" : escapeHtml(device.latest.machine_status)}</span></td>
+    <td><span class="table-device"><span class="device-mini">A</span><span><strong>${escapeHtml(device.name)}</strong><small>${deviceSourceLabel(device)} · ${escapeHtml(device.firmware || device.device_id)}</small></span></span></td>
+    <td>${formatMetric(device.latest.temperature_c, 2)} °C</td><td>${formatMetric(device.latest.vibration_rms_m_s2, 3)} m/s²</td>
+    <td class="mono">${escapeHtml(device.latest.sequence)}</td><td>${escapeHtml(formatDate(device.latest.timestamp))}</td><td><span class="${isMock() ? "mock-status" : "severity low"}">${isMock() ? "SYNTHETIC" : `${escapeHtml(device.connectivity)} · ${escapeHtml(device.latest.machine_status)}`}</span></td>
   </tr>`).join("");
-  return `<div class="table-scroll"><table><thead><tr><th>Device</th><th>Temperature</th><th>Vibration RMS</th><th>Sequence</th><th>Timestamp</th><th>Status</th></tr></thead><tbody>${rows || emptyTableRow(6, "No device telemetry is available.")}</tbody></table></div>`;
+  return `<div class="table-scroll"><table><thead><tr><th>Device / firmware</th><th>Temperature</th><th>Vibration RMS</th><th>Sequence</th><th>Last received</th><th>Connection / sensor</th></tr></thead><tbody>${rows || emptyTableRow(6, "No device telemetry is available.")}</tbody></table></div>`;
+}
+
+function overviewTelemetryInsights() {
+  const devices = snapshot.devices || [];
+  const samples = devices.flatMap((device) => historyInRange(device, "24h"));
+  const temperatures = samples.map((item) => Number(item.temperature_c)).filter(Number.isFinite);
+  const vibrations = samples.map((item) => Number(item.vibration_rms_m_s2)).filter(Number.isFinite);
+  const average = (values) => values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : null;
+  const min = (values) => values.length ? Math.min(...values) : null;
+  const max = (values) => values.length ? Math.max(...values) : null;
+  const latestStatus = devices.length ? devices.map((device) => `${device.name}: ${device.sensor_status}`).join(" · ") : "No device status available";
+  const metric = (label, value, detail, tone = "cyan") => `<div class="insight-metric"><span>${escapeHtml(label)}</span><strong class="${tone}">${escapeHtml(value)}</strong><small>${escapeHtml(detail)}</small></div>`;
+  const tempRange = temperatures.length ? `${formatMetric(min(temperatures), 1)}–${formatMetric(max(temperatures), 1)} °C` : "—";
+  const vibrationPeak = vibrations.length ? `${formatMetric(max(vibrations), 3)} m/s²` : "—";
+  return panel("24-hour telemetry insights", sourceWord("Synthetic history · descriptive statistics only", "Bridge-accepted physical readings · descriptive statistics only"), `<div class="insight-grid">${metric("ACCEPTED SAMPLES", String(samples.length), "Retained in the 24h history")}${metric("TEMPERATURE RANGE", tempRange, `Average ${formatMetric(average(temperatures), 2)} °C`)}${metric("VIBRATION PEAK", vibrationPeak, `Average ${formatMetric(average(vibrations), 3)} m/s²`, "violet")}${metric("SENSOR REPORT", devices.length ? devices.map((device) => device.sensor_status).join(" / ") : "—", latestStatus, devices.every((device) => String(device.sensor_status).toUpperCase() === "OK") ? "green" : "amber")}</div><p class="insight-footnote">Statistics summarize retained samples, not machine safety limits. No alarm threshold or fault diagnosis is inferred by these values.</p>`, "overview-insights");
+}
+
+function hardwareInventoryPanel() {
+  const items = [
+    ["ESP32 development board", "Main edge controller · Wi-Fi connectivity · secure MQTT client", "Controller", "🧠"],
+    ["MPU6050 motion sensor", "Accelerometer data sampled over I²C · SDA GPIO 21 · SCL GPIO 22 · address 0x68", "Vibration", "〰️"],
+    ["DS18B20 temperature sensor", "Digital temperature measurement · data line GPIO 4", "Temperature", "🌡️"],
+    ["Breadboard and jumper wires", "Prototype wiring and common ground between the ESP32 and sensor modules", "Assembly", "🔌"],
+  ];
+  return panel("Hardware inventory", "Physical components and their monitoring roles", `<div class="hardware-grid">${items.map(([name, detail, role, emoji], index) => `<article class="hardware-item"><span class="hardware-index" aria-hidden="true">${emoji}</span><div><span class="hardware-role">${escapeHtml(role)}</span><h3>${escapeHtml(name)}</h3><p>${escapeHtml(detail)}</p></div></article>`).join("")}</div><div class="hardware-note"><strong>Board identification:</strong> The firmware targets the ESP32 Arduino platform. The exact ESP32 board/module model has not yet been confirmed, so the dashboard does not assume a specific DevKit or WROOM variant.</div>`, "hardware-panel");
+}
+
+function acceptanceSummaryPanel() {
+  const devices = snapshot.devices || [];
+  const accepted = devices.reduce((total, device) => total + historyInRange(device, "24h").length, 0);
+  const events = snapshot.security_events || [];
+  const rejected = events.filter((event) => String(event.status).toUpperCase() === "REJECTED").length;
+  const acceptedLabel = isMock() ? "TEST SAMPLES" : "ACCEPTED SAMPLES";
+  const rejectedLabel = isMock() ? "TEST REJECTIONS" : "REJECTED EVENTS";
+  return panel("Telemetry validation · last 24 hours", "Message counts from the dashboard snapshot; test data is never presented as physical measurements", `<div class="acceptance-grid"><article class="acceptance-metric accepted"><span>${acceptedLabel}</span><strong>${accepted}</strong><small>${isMock() ? "Synthetic preview / integration-test history" : "Records retained after bridge validation"}</small></article><article class="acceptance-metric rejected"><span>${rejectedLabel}</span><strong>${isMock() && snapshot.source === "mock" ? "—" : rejected}</strong><small>${isMock() ? "Synthetic events only; not production rejection totals" : "Security events rejected by validation controls"}</small></article><article class="acceptance-metric"><span>DEVICE IDENTIFIED</span><strong>Machine A</strong><small>Registered device ID: machine-a</small></article><article class="acceptance-metric"><span>VALIDATION RESULT</span><strong>${isMock() ? "TEST MODE" : rejected ? "REVIEW" : "ACCEPTED"}</strong><small>${isMock() ? "Not evidence of live hardware operation" : "Based on the current bridge event snapshot"}</small></article></div>`, "acceptance-panel");
 }
 
 function renderOverview() {
   const connected = snapshot.devices.filter((device) => deviceState(device) === "LIVE").length;
-  const alerts = snapshot.security_events.length;
+  const events = snapshot.security_events || [];
+  const rejected = events.filter((event) => String(event.status).toUpperCase() === "REJECTED").length;
+  const highSeverity = events.filter((event) => ["high", "critical"].includes(String(event.severity).toLowerCase())).length;
+  const latestSequence = snapshot.devices.reduce((max, device) => Math.max(max, Number(device.latest.sequence) || 0), 0);
   const primaryCharts = snapshot.devices.length
-    ? `<div class="chart-grid-two">${chartPanel("Temperature", getDevice("machine-a"), "temperature_c", "#49d6c4", "°C")}${chartPanel("Vibration RMS", getDevice("machine-a"), "vibration_rms_m_s2", "#a78bfa", "m/s2")}</div>`
+    ? `<div class="chart-grid-two overview-charts">${chartPanel("Temperature trend", getDevice("machine-a"), "temperature_c", "#49d6c4", "°C")}${chartPanel("Vibration RMS trend", getDevice("machine-a"), "vibration_rms_m_s2", "#a78bfa", "m/s²")}</div>`
     : `<div class="empty-state"><strong>No device data available</strong><span>Connect a verified telemetry provider to populate the overview.</span></div>`;
-  return `${pageHeading("Operations overview", "A concise view of device health and security posture.")}
-    <div class="kpi-grid">
-      ${statCard(isMock() ? "SYNTHETIC DEVICE" : "FRESH DEVICES", String(connected).padStart(2, "0"), sourceWord("Synthetic fallback; not connected", "Verified bridge telemetry received recently"), "DV", "cyan")}
-      ${statCard("LIVE PIPELINE", snapshot.system.pipeline === "connected" ? "ONLINE" : "OFFLINE", escapeHtml(snapshot.system.pipeline_label), "LP", "amber")}
-      ${statCard(isMock() ? "SECURITY SCENARIOS" : "SECURITY EVENTS", String(alerts).padStart(2, "0"), sourceWord("Mock examples · not incidents", "Records returned by the verified API"), "SE", "violet")}
-      ${statCard("DATA SOURCE", isMock() ? "SYNTHETIC" : (snapshot.devices.length ? "VERIFIED" : "UNAVAILABLE"), isMock() ? "Synthetic fallback data" : "Node-RED / bridge snapshot", "DS", "green")}
+  const services = snapshot.system.services.map((service) => {
+    const state = String(service.state).toLowerCase();
+    const healthy = /receiving|available|snapshot api available|healthy|online/.test(state);
+    const tone = healthy ? "green" : /unavailable|offline|error|failed/.test(state) ? "rose" : "amber";
+    return `<div class="overview-service"><span class="service-dot ${tone}"></span><div><strong>${escapeHtml(service.name)}</strong><small>${escapeHtml(service.state)}</small></div></div>`;
+  }).join("");
+  const securitySummary = `<div class="overview-security-stats"><div><strong>${events.length}</strong><span>Unique events</span></div><div><strong>${rejected}</strong><span>Rejected</span></div><div><strong>${highSeverity}</strong><span>High / critical</span></div></div><div class="overview-event-list">${securityEventRows(events.slice(0, 4))}</div><a class="panel-link" href="/security" data-route="/security">View all security events →</a>`;
+  return `${pageHeading("Machine condition & security overview", "Monitor Machine A, review sensor readings and understand telemetry validation results.")}
+    <div class="kpi-grid overview-kpis">
+       ${statCard(isMock() ? "SYNTHETIC DEVICE" : "MACHINE CONNECTIVITY", `${connected} / ${snapshot.devices.length}`, sourceWord("Preview only · physical connection not verified", "Fresh physical telemetry · 15-second freshness window"), "DV", "cyan")}
+       ${statCard("TELEMETRY PIPELINE", snapshot.system.pipeline === "connected" ? "CONNECTED" : "NOT CONNECTED", snapshot.system.mqtt_status || snapshot.system.pipeline_label, "TP", snapshot.system.pipeline === "connected" ? "green" : "amber")}
+       ${statCard(isMock() ? "DEMO SECURITY EVENTS" : "SECURITY EVENTS", String(events.length), sourceWord("Illustrative examples · not real incidents", `${rejected} rejected · ${highSeverity} high / critical`), "SE", "violet")}
+       ${statCard("LATEST SAMPLE SEQUENCE", latestSequence ? String(latestSequence) : "—", snapshot.devices[0] ? `Received ${formatRelative(snapshot.devices[0].last_seen)}` : "No device readings", "SQ", "green")}
     </div>
-    <div class="content-grid overview-grid">
-      <div class="stack">
-        ${panel("Telemetry snapshot", `${sourceWord("Latest synthetic readings", "Latest readings")} · UTC timestamps`, compactTelemetryTable(snapshot.devices), "table-panel")}
-        ${primaryCharts}
+    <div class="overview-layout">
+      <div class="stack overview-primary">
+         ${panel("Detected machine · Machine A", `${sourceWord("Synthetic preview readings", "Physical device telemetry")} · latest available sample`, compactTelemetryTable(snapshot.devices), "table-panel")}
       </div>
-      <div class="stack">
-        ${panel("Pipeline status", "Services inspected in the current checkout", `<div class="service-list">${snapshot.system.services.map((service) => `<div class="service-row"><span class="service-dot neutral"></span><div><strong>${escapeHtml(service.name)}</strong><small>${escapeHtml(service.state)}</small></div><span class="small-source">${escapeHtml(service.source)}</span></div>`).join("")}</div>`, "service-panel")}
-        ${panel(sourceWord("Recent security scenarios", "Recent security events"), sourceWord("Synthetic examples for interface preview", "Records from the verified API"), securityEventRows(snapshot.security_events.slice(0, 3)), "")}
+      <div class="stack overview-secondary">
+        ${panel("Pipeline health", "Current service state", `<div class="overview-services">${services}</div>`, "overview-compact-panel")}
       </div>
-    </div>`;
+    </div>
+    ${primaryCharts}
+     ${acceptanceSummaryPanel()}
+     ${hardwareInventoryPanel()}
+     ${overviewTelemetryInsights()}`;
 }
 
 function renderMachines() {
   if (!snapshot.devices.length) {
-    return `${pageHeading("Machine monitoring", "Compare machine state and review recent sensor history.")}<div class="empty-state"><strong>No device records available</strong><span>The verified dashboard API returned no devices.</span></div>`;
+    return `${pageHeading("Machine monitoring", "Machine health, operating condition and historical trends.")}<div class="empty-state"><strong>No device records available</strong><span>The verified dashboard API returned no devices.</span></div>`;
   }
-  return `${pageHeading("Machine monitoring", "Machine A sensor measurements, status and available history.")}
-    <div class="inline-notice"><span class="status-dot ${isMock() ? "amber" : "green"}"></span> ${sourceWord("Synthetic fallback readings; physical sensor connectivity is unavailable.", "Read-only snapshot of bridge-accepted telemetry.")}</div>
-    <div class="device-grid">${snapshot.devices.map(deviceCard).join("")}</div>
-    <div class="chart-grid-two">${snapshot.devices.map((device) => chartPanel(`${device.name} · temperature`, device, "temperature_c", "#49d6c4", "°C")).join("")}</div>
-    <div class="chart-grid-two">${snapshot.devices.map((device) => chartPanel(`${device.name} · vibration RMS`, device, "vibration_rms_m_s2", "#a78bfa", "m/s2")).join("")}</div>`;
+  const connected = snapshot.devices.filter((device) => deviceState(device) === "LIVE").length;
+  const healthy = snapshot.devices.filter((device) => String(device.sensor_status).toUpperCase() === "OK" && deviceState(device) === "LIVE").length;
+  const latest = snapshot.devices[0].latest;
+  return `${pageHeading("Machine A · condition monitoring", "Detected machine identity, hardware inventory, sensor health and operating measurements.")}
+    <div class="inline-notice"><span class="status-dot ${isMock() ? "amber" : "green"}"></span> ${sourceWord("Synthetic fallback readings; physical sensor connectivity is unavailable.", "Read-only health view based on bridge-accepted physical telemetry.")}</div>
+    <div class="kpi-grid machine-kpi-grid">
+      ${statCard("MACHINES ONLINE", `${connected} / ${snapshot.devices.length}`, "Fresh telemetry within 15 seconds", "ON", "cyan")}
+      ${statCard("SENSOR HEALTH", `${healthy} / ${snapshot.devices.length} OK`, "Latest reported sensor status", "SH", healthy ? "green" : "amber")}
+      ${statCard("TEMPERATURE", `${formatMetric(latest.temperature_c, 2)} °C`, "Latest machine reading", "T°", "cyan")}
+      ${statCard("VIBRATION RMS", `${formatMetric(latest.vibration_rms_m_s2, 3)} m/s²`, "Latest machine reading", "VR", "violet")}
+    </div>
+    <div class="chart-grid-two machine-trend-grid">${snapshot.devices.map((device) => `${chartPanel(`${device.name} · temperature trend`, device, "temperature_c", "#49d6c4", "°C")}${chartPanel(`${device.name} · vibration trend`, device, "vibration_rms_m_s2", "#a78bfa", "m/s²")}`).join("")}</div>
+     <div class="machine-identity-strip"><div><span class="identity-label">DETECTED MACHINE</span><strong>Machine A</strong><small>Registered identity · machine-a</small></div><div><span class="identity-label">FIRMWARE</span><strong>ForgeGuard Machine A V4</strong><small>ESP32 Arduino firmware</small></div><div><span class="identity-label">SENSORS</span><strong>MPU6050 + DS18B20</strong><small>Vibration and temperature monitoring</small></div></div>
+     <div class="device-grid">${snapshot.devices.map(deviceCard).join("")}</div>
+     ${hardwareInventoryPanel()}
+     <div class="callout machine-health-note"><strong>Machine health interpretation</strong><span>Connectivity is based on telemetry freshness. Sensor health reflects the latest firmware status. Review the trend charts for changes over time; this dashboard does not infer an alarm or fault without a defined threshold.</span></div>`;
 }
 
 function deviceOptions() {
@@ -292,23 +364,40 @@ function chartControls() {
   return `<label class="control-label">Device<select id="device-select" class="select-control">${deviceOptions()}</select></label><label class="control-label">Range<select id="range-select" class="select-control">${rangeOptions()}</select></label>`;
 }
 
+function telemetryFeedTable(device, range) {
+  const points = historyInRange(device, range).slice(-50).reverse();
+  const rows = points.map((item) => `<tr>
+    <td class="mono">${escapeHtml(item.sequence)}</td>
+    <td>${formatMetric(item.temperature_c, 2)} °C</td>
+    <td>${formatMetric(item.vibration_rms_m_s2, 3)} m/s²</td>
+    <td><span class="${String(item.machine_status).toUpperCase() === "OK" ? "severity low" : "severity high"}">${escapeHtml(item.machine_status || "UNKNOWN")}</span></td>
+    <td class="mono">${escapeHtml(new Date(item.timestamp).toISOString().replace("T", " ").replace("Z", " UTC"))}</td>
+    <td><span class="${item.is_mock ? "mock-status" : "severity low"}">${item.is_mock ? "SYNTHETIC" : "PHYSICAL"}</span></td>
+  </tr>`).join("");
+  return `<div class="table-scroll"><table><thead><tr><th>Sequence</th><th>Temperature</th><th>Vibration RMS</th><th>Sensor status</th><th>Timestamp (UTC)</th><th>Source</th></tr></thead><tbody>${rows || emptyTableRow(6, "No telemetry messages in the selected period.")}</tbody></table></div>`;
+}
+
 function renderTelemetry() {
   if (!snapshot.devices.length) {
-    return `${pageHeading("Live telemetry", "Select a device to view its telemetry history.")}<div class="empty-state"><strong>No devices available</strong><span>The verified dashboard API returned no device telemetry.</span></div>`;
+    return `${pageHeading("Live telemetry", "Incoming device messages and transport-level telemetry records.")}<div class="empty-state"><strong>No devices available</strong><span>The verified dashboard API returned no device telemetry.</span></div>`;
   }
   const device = getDevice(selectedDevice);
   const freshness = deviceState(device);
   const actions = `<div class="select-actions">${chartControls()}</div>`;
-  return `${pageHeading("Live telemetry", sourceWord("Synthetic fallback history; live transport is unavailable.", "Bridge-verified telemetry history and freshness."), actions)}
-    <div class="telemetry-state"><div class="telemetry-pulse"></div><div><strong>${escapeHtml(freshness)} · ${sourceWord("SYNTHETIC FALLBACK", "VERIFIED BRIDGE SNAPSHOT")}</strong><span>${sourceWord("Values are synthetic and are not physical sensor measurements.", "Readings are records accepted by the security bridge.")}</span></div><span class="${isMock() ? "mock-status" : "severity low"}">${escapeHtml(freshness)}</span></div>
+  const history = historyInRange(device, selectedRange);
+  return `${pageHeading("Live telemetry", sourceWord("Synthetic message feed; live transport is unavailable.", "Incoming bridge-accepted messages, sequence numbers and UTC timestamps."), actions)}
+    <div class="telemetry-state"><div class="telemetry-pulse"></div><div><strong>${escapeHtml(freshness)} · ${sourceWord("SYNTHETIC MESSAGE FEED", "VERIFIED TELEMETRY STREAM")}</strong><span>${sourceWord("Synthetic records are clearly marked and are not physical sensor measurements.", "This read-only feed refreshes automatically as new physical messages are accepted.")}</span></div><span class="${isMock() ? "mock-status" : "severity low"}">${escapeHtml(freshness)}</span></div>
     <div class="telemetry-meta-grid">
-      ${statCard("PHYSICAL DEVICE", device.name, device.device_id, "ID", "cyan")}
-      ${statCard("TEMPERATURE", `${formatMetric(device.latest.temperature_c, 2)} °C`, sourceWord("Synthetic fallback value", "Latest verified reading"), "T°", "cyan")}
-      ${statCard("VIBRATION RMS", `${formatMetric(device.latest.vibration_rms_m_s2, 3)} m/s2`, sourceWord("Synthetic fallback value", "Latest verified reading"), "VR", "violet")}
-      ${statCard("SEQUENCE / TIME", `${device.latest.sequence}`, formatDate(device.latest.timestamp), "SQ", "green")}
+      ${statCard("DEVICE", device.name, device.device_id, "ID", "cyan")}
+      ${statCard("LATEST SEQUENCE", String(device.latest.sequence), "Device message counter", "SQ", "violet")}
+      ${statCard("MESSAGES IN RANGE", String(history.length), `${selectedRange} accepted records`, "RX", "green")}
+      ${statCard("LAST RECEIVED (UTC)", new Date(device.last_seen).toISOString().replace("T", " ").replace("Z", " UTC"), "Latest bridge-accepted message", "TS", "cyan")}
     </div>
-    <div class="chart-grid-two large-charts">${chartPanel("Temperature", device, "temperature_c", "#49d6c4", "°C")}${chartPanel("Vibration RMS", device, "vibration_rms_m_s2", "#a78bfa", "m/s2")}</div>
-    ${panel("Latest message fields", "Machine A V4 contract · synthetic fallback until verified device telemetry arrives", compactTelemetryTable([device]), "table-panel")}`;
+    <section class="panel telemetry-feed-panel">
+      <div class="telemetry-feed-heading"><span><strong>Incoming telemetry messages</strong><small>${device.name} · newest first · latest 50 records in ${selectedRange}</small></span><span class="feed-count">${Math.min(history.length, 50)} records</span></div>
+      <div class="telemetry-feed-content">${telemetryFeedTable(device, selectedRange)}</div>
+    </section>
+    <div class="callout"><strong>Stream and history are read-only</strong><span>Each row represents a message accepted by the security bridge. Sequence values are shown as received; rejected messages are reviewed under Security monitoring and Attack detection.</span></div>`;
 }
 
 function severityBadge(severity) {
@@ -323,34 +412,22 @@ function securityEventRows(events) {
 }
 
 function renderSecurity() {
-  const authFailures = snapshot.security_events.filter((event) => /auth/i.test(event.category)).length;
-  const certificateEvents = snapshot.security_events.filter((event) => /cert/i.test(event.category)).length;
-  const unauthorized = snapshot.security_events.filter((event) => /unauthorized|access/i.test(event.category)).length;
+  const events = snapshot.security_events || [];
+  const rejected = events.filter((event) => String(event.status).toUpperCase() === "REJECTED").length;
+  const highSeverity = events.filter((event) => ["high", "critical"].includes(String(event.severity).toLowerCase())).length;
+  const affectedDevices = new Set(events.map((event) => event.device_id).filter(Boolean)).size;
+  const categories = [...new Set(events.map((event) => event.category))].sort();
   const stats = [
-    statCard("MQTT STATUS", snapshot.system.mqtt_status || "NOT CONNECTED", sourceWord("No broker feed configured", "Status returned by dashboard API"), "MQ", "amber"),
-    statCard("AUTH FAILURE EVENTS", String(authFailures).padStart(2, "0"), sourceWord("Mock scenarios only", "Records returned by dashboard API"), "AU", "rose"),
-    statCard("CERTIFICATE EVENTS", String(certificateEvents).padStart(2, "0"), sourceWord("Not live TLS diagnostics", "Records returned by dashboard API"), "CA", "amber"),
-    statCard("UNAUTHORIZED ACCESS", String(unauthorized).padStart(2, "0"), sourceWord("Mock scenarios only", "Records returned by dashboard API"), "AC", "violet"),
+    statCard("TOTAL EVENTS", String(events.length), sourceWord("Synthetic examples", "Unique bridge security events"), "EV", "cyan"),
+    statCard("REJECTED MESSAGES", String(rejected), "Rejected by bridge validation", "RJ", "amber"),
+    statCard("HIGH / CRITICAL", String(highSeverity), "Events requiring review", "HI", "rose"),
+    statCard("AFFECTED DEVICES", String(affectedDevices), "Devices represented in events", "DV", "violet"),
   ].join("");
-  const rows = snapshot.security_events.map((event) => `<tr><td class="mono">${escapeHtml(event.id)}</td><td>${escapeHtml(formatDate(event.timestamp))}</td><td>${escapeHtml(event.category)}</td><td>${escapeHtml(event.device_id)}</td><td>${severityBadge(event.severity)}</td><td><span class="mock-status">${escapeHtml(event.status)}</span></td></tr>`).join("") || emptyTableRow(6, "No security events are available.");
-  return `${pageHeading("Security monitoring", "Security events recorded by the telemetry bridge; broker authentication events appear only when recorded by an available source.")}
+  const rows = events.map((event) => `<tr><td class="mono">${escapeHtml(event.id)}</td><td>${escapeHtml(formatDate(event.timestamp))}</td><td><strong>${escapeHtml(event.category)}</strong><small class="table-subtext">${escapeHtml(event.message)}</small></td><td>${escapeHtml(event.device_id)}</td><td>${severityBadge(event.severity)}</td><td><span class="mock-status">${escapeHtml(event.status)}</span></td></tr>`).join("") || emptyTableRow(6, "No security events are available.");
+  return `${pageHeading("Security events", "One consolidated view of bridge security events, validation detections and audit outcomes.")}
+    ${isMock() ? `<div class="callout callout-violet"><strong>Synthetic security data</strong><span>These are demonstration records, not observed security incidents.</span></div>` : `<div class="callout"><strong>Detection is not confirmation</strong><span>Rejected or suspicious telemetry is a validation event for investigation; it does not by itself prove a successful attack.</span></div>`}
     <div class="kpi-grid">${stats}</div>
-    ${panel("Security events", sourceWord("These examples are generated fixtures, not observed activity.", "Records returned from the verified API."), `<div class="table-toolbar"><label class="search-field"><span class="sr-only">Search security events</span><input data-table-search="security-table" type="search" placeholder="Search events, device or severity…"></label><span class="result-count">${snapshot.security_events.length} ${isMock() ? "mock records" : "records"}</span></div><div class="table-scroll"><table id="security-table"><thead><tr><th>Event ID</th><th>Timestamp</th><th>Category</th><th>Device</th><th>Severity</th><th>State</th></tr></thead><tbody>${rows}</tbody></table></div>`, "table-panel")}
-    ${panel("Event source coverage", "Only events present in the verified snapshot are counted above.", `<div class="placeholder-grid"><div class="placeholder-item"><span class="service-dot neutral"></span><div><strong>Authentication outcomes</strong><small>${authFailures ? `${authFailures} recorded event(s)` : "Unavailable from current bridge event source"}</small></div></div><div class="placeholder-item"><span class="service-dot neutral"></span><div><strong>Certificate validation</strong><small>${certificateEvents ? `${certificateEvents} recorded event(s)` : "Unavailable from current bridge event source"}</small></div></div><div class="placeholder-item"><span class="service-dot neutral"></span><div><strong>Unauthorized access</strong><small>${unauthorized ? `${unauthorized} recorded event(s)` : "No matching recorded event"}</small></div></div></div>`)}`;
-}
-
-function renderAttacks() {
-  const rows = snapshot.detections.map((item) => `<tr><td class="mono">${escapeHtml(item.id)}</td><td>${escapeHtml(formatDate(item.timestamp))}</td><td><strong>${escapeHtml(item.classification)}</strong><small class="table-subtext">${escapeHtml(item.description)}</small></td><td>${escapeHtml(item.device_id)}</td><td>${severityBadge(item.severity)}</td><td><span class="mock-status">${escapeHtml(item.incident_status.toUpperCase())}</span></td></tr>`).join("") || emptyTableRow(6, "No detection records are available.");
-  return `${pageHeading("Attack detection", "Bridge validation detections and rejected telemetry; a detection is not proof of a confirmed attack.")}
-    ${isMock() ? `<div class="callout callout-violet"><strong>Not a detection feed.</strong><span>All rows below are fixed mock fixtures. No real attacks or anomalies have been observed by this dashboard.</span></div>` : ""}
-    <div class="kpi-grid">${statCard("REPLAY", String(snapshot.detections.filter((item) => /replay/i.test(item.classification)).length).padStart(2, "0"), sourceWord("Mock scenario rows", "Verified API records"), "RP", "rose")}${statCard("SPOOFING", String(snapshot.detections.filter((item) => /spoof/i.test(item.classification)).length).padStart(2, "0"), sourceWord("Mock scenario rows", "Verified API records"), "SP", "violet")}${statCard("MALFORMED", String(snapshot.detections.filter((item) => /malformed/i.test(item.classification)).length).padStart(2, "0"), sourceWord("Mock scenario rows", "Verified API records"), "MP", "amber")}${statCard("DETECTION RECORDS", String(snapshot.detections.length).padStart(2, "0"), sourceWord("Not real incidents", "Verified API records"), "IN", "cyan")}</div>
-    ${panel(sourceWord("Synthetic detection examples", "Recorded bridge detections"), "Validation outcomes are indicators for investigation, not confirmed attacks.", `<div class="table-toolbar"><label class="search-field"><span class="sr-only">Search detections</span><input data-table-search="detection-table" type="search" placeholder="Search detections…"></label><span class="result-count">${snapshot.detections.length} ${isMock() ? "synthetic examples" : "recorded detections"}</span></div><div class="table-scroll"><table id="detection-table"><thead><tr><th>Record ID</th><th>Timestamp</th><th>Classification</th><th>Device</th><th>Severity</th><th>Record status</th></tr></thead><tbody>${rows}</tbody></table></div>`, "table-panel")}`;
-}
-
-function renderAudit() {
-  const rows = snapshot.audit_events.map((event) => `<tr><td class="mono">${escapeHtml(event.id)}</td><td>${escapeHtml(formatDate(event.timestamp))}</td><td>${escapeHtml(event.event_type)}</td><td>${escapeHtml(event.description)}</td><td>${escapeHtml(event.actor)}</td><td><span class="mock-status">${escapeHtml(event.result)}</span></td></tr>`).join("") || emptyTableRow(6, "No audit records are available.");
-  return `${pageHeading("Audit logs", "Searchable audit projections from the bridge security-event store.")}
-    ${panel("Activity records", sourceWord("Synthetic fallback examples; not operational audit records.", "Records returned by the verified bridge snapshot."), `<div class="table-toolbar"><label class="search-field"><span class="sr-only">Search audit logs</span><input data-table-search="audit-table" type="search" placeholder="Search action, actor or result…"></label><label class="control-label compact-label">Event type<select class="select-control" id="audit-type"><option value="all">All types</option>${[...new Set(snapshot.audit_events.map((item) => item.event_type))].map((type) => `<option value="${escapeHtml(type)}">${escapeHtml(type)}</option>`).join("")}</select></label><span class="result-count">${snapshot.audit_events.length} ${isMock() ? "synthetic records" : "bridge records"}</span></div><div class="table-scroll"><table id="audit-table"><thead><tr><th>Record ID</th><th>Timestamp</th><th>Event type</th><th>Action</th><th>Actor</th><th>Result</th></tr></thead><tbody>${rows}</tbody></table></div>`, "table-panel")}`;
+    ${panel("Security event records", sourceWord("One row per synthetic bridge event; duplicate detection and audit projections are not counted again.", "One row per unique bridge event; detection and audit details are consolidated into the same record."), `<div class="table-toolbar security-toolbar"><label class="search-field"><span class="sr-only">Search security events</span><input data-table-search="security-table" type="search" placeholder="Search event ID, category, device or description…"></label><label class="control-label compact-label">Category<select class="select-control" id="security-category"><option value="all">All categories</option>${categories.map((category) => `<option value="${escapeHtml(category)}">${escapeHtml(category)}</option>`).join("")}</select></label><label class="control-label compact-label">Severity<select class="select-control" id="security-severity"><option value="all">All severities</option>${["critical", "high", "medium", "low", "info"].map((severity) => `<option value="${severity}">${severity.toUpperCase()}</option>`).join("")}</select></label><span class="result-count">${events.length} unique records</span></div><div class="table-scroll security-table-scroll"><table id="security-table"><thead><tr><th>Event ID</th><th>Timestamp</th><th>Detection / event</th><th>Device / actor</th><th>Severity</th><th>Outcome</th></tr></thead><tbody>${rows}</tbody></table></div>`, "table-panel")}`;
 }
 
 function renderAnalytics() {
@@ -370,7 +447,7 @@ function renderAnalytics() {
   return `${pageHeading("Analytics & reports", `${sourceLabel} · summaries for ${device.name} in ${selectedRange}`, actions)}
     <div class="analytics-summary">${statCard("AVAILABILITY", availability, "Not computed from retained uptime intervals", "UP", "green")}${statCard("MEAN TEMPERATURE", `${formatMetric(meanTemp, 2)} °C`, `${temperatures.length} sample(s) · ${selectedRange}`, "T°", "cyan")}${statCard("MEAN VIBRATION RMS", `${formatMetric(meanVib, 3)} m/s2`, `${vibrations.length} sample(s) · ${selectedRange}`, "VR", "violet")}${statCard("RECORDED SECURITY EVENTS", securityCount, isMock() ? "Synthetic examples excluded from real counts" : "Bridge-recorded snapshot events", "SC", "amber")}</div>
     <div class="toolbar-panel"><div class="select-actions"><label class="control-label">Device<select id="device-select" class="select-control">${deviceOptions()}</select></label></div><span class="subtle-note">${sourceWord("Historical readings are synthetic and do not indicate device availability.", "Historical readings are accepted by the telemetry bridge.")}</span></div>
-    <div class="chart-grid-two">${chartPanel("Temperature trend", device, "temperature_c", "#49d6c4", "°C", selectedRange)}${chartPanel("Vibration trend", device, "vibration_rms_m_s2", "#a78bfa", "m/s2", selectedRange)}</div>
+     <div class="chart-grid-two analytics-chart-grid">${chartPanel("Temperature trend", device, "temperature_c", "#49d6c4", "°C", selectedRange)}${chartPanel("Vibration trend", device, "vibration_rms_m_s2", "#a78bfa", "m/s2", selectedRange)}</div>
     ${panel("Report data scope", "Available in this preview", `<div class="placeholder-grid"><div class="placeholder-item"><span class="metric-chip">01</span><div><strong>Telemetry trends</strong><small>Mock normalized device history</small></div></div><div class="placeholder-item"><span class="metric-chip">02</span><div><strong>Device availability</strong><small>Demo profile statistic only</small></div></div><div class="placeholder-item"><span class="metric-chip">03</span><div><strong>Security event statistics</strong><small>Mock scenario counts only</small></div></div></div>`)}`;
 }
 
@@ -391,7 +468,7 @@ function renderGrafana() {
       ? "Grafana is configured, but its health endpoint did not respond successfully."
       : "Grafana dashboards are provisioned; runtime health has not been verified.";
   const links = state.url && available
-    ? `<nav class="grafana-links" aria-label="Grafana dashboards"><a class="button button-secondary" target="_blank" rel="noopener noreferrer" href="${escapeHtml(state.url.replace(/\/$/, ""))}/d/forgeguard-machine-a/forgeguard-machine-a-monitoring">Machine A Monitoring</a><a class="button button-secondary" target="_blank" rel="noopener noreferrer" href="${escapeHtml(state.url.replace(/\/$/, ""))}/d/forgeguard-security/forgeguard-security-monitoring">Security Monitoring</a></nav>`
+    ? `<nav class="grafana-links" aria-label="Grafana dashboards"><a class="button button-secondary" target="_blank" rel="noopener noreferrer" href="${escapeHtml(state.url.replace(/\/$/, ""))}/d/forgeguard-machine-a/forgeguard-e28094-machine-a-monitoring">Machine A Monitoring</a><a class="button button-secondary" target="_blank" rel="noopener noreferrer" href="${escapeHtml(state.url.replace(/\/$/, ""))}/d/forgeguard-security/forgeguard-e28094-security-monitoring">Security Monitoring</a></nav>`
     : "";
   return `${pageHeading("Grafana monitoring", "Provisioned Machine A and security dashboards with runtime health reported by the dashboard API.")}
     <div class="grafana-empty"><div class="grafana-mark" aria-hidden="true">G</div><p class="eyebrow">GRAFANA MONITORING</p><h2>${label}</h2><p>${detail}</p><div class="grafana-state"><span class="status-dot ${available ? "green" : configuredDown ? "amber" : "neutral"}"></span><span>${label}</span></div>${links}<div class="callout"><strong>Provisioned dashboards</strong><span>Machine A temperature, vibration, connectivity and freshness; bridge-recorded security and audit events. Empty or unavailable source data is not replaced with synthetic metrics.</span></div></div>`;
@@ -440,8 +517,10 @@ function bindPageInteractions() {
   document.querySelectorAll("[data-table-search]").forEach((input) => {
     input.addEventListener("input", () => filterRows(input.dataset.tableSearch, input.value));
   });
-  const auditType = document.getElementById("audit-type");
-  if (auditType) auditType.addEventListener("change", () => filterRows("audit-table", document.querySelector('[data-table-search="audit-table"]')?.value || ""));
+  ["security-category", "security-severity"].forEach((id) => {
+    const control = document.getElementById(id);
+    if (control) control.addEventListener("change", () => filterRows("security-table", document.querySelector('[data-table-search="security-table"]')?.value || ""));
+  });
   const exportButton = document.getElementById("export-csv");
   if (exportButton) exportButton.addEventListener("click", exportTelemetryCsv);
   const compactToggle = document.getElementById("pref-compact");
@@ -465,12 +544,14 @@ function filterRows(tableId, search) {
   const table = document.getElementById(tableId);
   if (!table) return;
   const query = search.trim().toLowerCase();
-  const type = document.getElementById("audit-type")?.value || "all";
+  const category = document.getElementById("security-category")?.value || "all";
+  const severity = document.getElementById("security-severity")?.value || "all";
   let visible = 0;
   table.querySelectorAll("tbody tr:not(.empty-table-row)").forEach((row) => {
     const textMatch = row.textContent.toLowerCase().includes(query);
-    const typeMatch = type === "all" || row.cells[2]?.textContent.trim() === type;
-    row.hidden = !(textMatch && typeMatch);
+    const categoryMatch = category === "all" || row.cells[2]?.textContent.includes(category);
+    const severityMatch = severity === "all" || row.cells[4]?.textContent.trim().toLowerCase() === severity;
+    row.hidden = !(textMatch && categoryMatch && severityMatch);
     if (!row.hidden) visible++;
   });
   const body = table.querySelector("tbody");
@@ -508,6 +589,11 @@ document.addEventListener("click", (event) => {
 });
 window.addEventListener("popstate", () => goTo(window.location.pathname, true));
 document.getElementById("refresh-button").addEventListener("click", fetchSnapshot);
+// Keep freshness counters and the live status indicators synchronized with the
+// physical device heartbeat without requiring a manual browser refresh.
+window.setInterval(() => {
+  if (!document.hidden) fetchSnapshot();
+}, 5000);
 document.getElementById("mobile-menu").addEventListener("click", () => {
   const open = !document.body.classList.contains("nav-open");
   document.body.classList.toggle("nav-open", open);
@@ -517,7 +603,7 @@ document.getElementById("mobile-menu").addEventListener("click", () => {
 document.getElementById("mobile-backdrop").addEventListener("click", closeMobileNav);
 
 document.getElementById("navigation").innerHTML = navMarkup();
-currentPath = NAV_ITEMS.some(([path]) => path === window.location.pathname) ? window.location.pathname : "/overview";
+currentPath = ["/attacks", "/audit"].includes(window.location.pathname) ? "/security" : NAV_ITEMS.some(([path]) => path === window.location.pathname) ? window.location.pathname : "/overview";
 if (currentPath !== window.location.pathname) history.replaceState({}, "", currentPath);
 document.getElementById("current-section").textContent = routeTitle();
 document.getElementById("navigation").innerHTML = navMarkup();

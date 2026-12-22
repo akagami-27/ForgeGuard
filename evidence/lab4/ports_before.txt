@@ -1,0 +1,11 @@
+Netid State  Recv-Q Send-Q  Local Address:Port Peer Address:PortProcess                                   
+udp   UNCONN 0      0          127.0.0.54:53        0.0.0.0:*    users:(("systemd-resolve",pid=149,fd=16))
+udp   UNCONN 0      0       127.0.0.53%lo:53        0.0.0.0:*    users:(("systemd-resolve",pid=149,fd=14))
+udp   UNCONN 0      0      10.255.255.254:53        0.0.0.0:*                                             
+udp   UNCONN 0      0           127.0.0.1:323       0.0.0.0:*                                             
+udp   UNCONN 0      0               [::1]:323          [::]:*                                             
+tcp   LISTEN 0      100         127.0.0.1:1883      0.0.0.0:*    users:(("mosquitto",pid=200,fd=6))       
+tcp   LISTEN 0      100         127.0.0.1:1884      0.0.0.0:*    users:(("mosquitto",pid=200,fd=5))       
+tcp   LISTEN 0      1000   10.255.255.254:53        0.0.0.0:*                                             
+tcp   LISTEN 0      4096       127.0.0.54:53        0.0.0.0:*    users:(("systemd-resolve",pid=149,fd=17))
+tcp   LISTEN 0      4096    127.0.0.53%lo:53        0.0.0.0:*    users:(("systemd-resolve",pid=149,fd=15))

@@ -1,0 +1,4 @@
+root                 UID=0      SHELL=/bin/bash
+sync                 UID=4      SHELL=/bin/sync
+akagami              UID=1000   SHELL=/bin/bash
+auditor              UID=1002   SHELL=/bin/bash

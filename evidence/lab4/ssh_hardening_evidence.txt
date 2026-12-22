@@ -1,0 +1,40 @@
+FORGEGUARD LAB 4 - SSH HARDENING EVIDENCE
+==========================================
+2026-11-17T00:07:49+08:00
+
+===== OPENSSH SERVER VERSION =====
+install ok installed 1:9.6p1-3ubuntu13.20
+
+===== SSH SERVICE STATUS =====
+enabled
+active
+
+===== SSH HARDENING CONFIGURATION =====
+PasswordAuthentication no
+PermitRootLogin no
+KbdInteractiveAuthentication no
+MaxAuthTries 3
+LoginGraceTime 30
+AllowGroups sudo
+X11Forwarding no
+
+===== SSH CONFIGURATION VALIDATION =====
+[PASS] Configuration syntax valid
+
+===== EFFECTIVE SSH SETTINGS =====
+logingracetime 30
+maxauthtries 3
+permitrootlogin no
+passwordauthentication no
+kbdinteractiveauthentication no
+x11forwarding no
+allowgroups sudo
+
+===== SSH LISTENER =====
+LISTEN 0      4096          0.0.0.0:22        0.0.0.0:*    users:(("sshd",pid=75747,fd=3),("systemd",pid=1,fd=166))
+LISTEN 0      4096             [::]:22           [::]:*    users:(("sshd",pid=75747,fd=4),("systemd",pid=1,fd=167))
+
+===== KEY AUTHENTICATION TEST =====
+
+===== PASSWORD AUTHENTICATION TEST =====
+akagami@127.0.0.1: Permission denied (publickey).

@@ -215,8 +215,9 @@ must still be confirmed before `start` can pass preflight.
 shows recent output with common secret patterns redacted. `backup` requires an
 interactive confirmation, pauses MQTT ingestion briefly, and verifies archive
 checksums. `stop` retains all persistent volumes. Dashboard and Grafana are
-available only on the laptop at `http://127.0.0.1:8765` and
-`http://127.0.0.1:3000`; do not bind either service to the LAN.
+available only on the laptop at `http://127.0.0.1:8766` and
+`http://127.0.0.1:3000`; do not bind either service to the LAN. The container
+listens internally on 8765; Compose publishes it on host loopback port 8766.
 
 ## 5. Machine A wiring and firmware
 

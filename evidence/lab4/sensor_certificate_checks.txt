@@ -1,0 +1,40 @@
+FORGEGUARD LAB 4 - SENSOR CERTIFICATE CHECKS
+Timestamp: 2026-11-16T20:20:07+08:00
+Scope: Read-only checks. Private key contents and credentials were not displayed.
+
+Commands used:
+  openssl verify -CAfile /home/akagami/ForgeGuard-secrets/ca/ca.crt /home/akagami/ForgeGuard-secrets/clients/sensor01.crt /home/akagami/ForgeGuard-secrets/clients/sensor02.crt
+  openssl x509 -in /home/akagami/ForgeGuard-secrets/clients/sensor01.crt -noout -subject -issuer -dates
+  openssl x509 -in /home/akagami/ForgeGuard-secrets/clients/sensor02.crt -noout -subject -issuer -dates
+  Compare SHA-256 hashes of DER public keys extracted from each certificate and corresponding private key; private key material was not printed.
+  ls -ld /home/akagami/ForgeGuard-secrets /home/akagami/ForgeGuard-secrets/ca /home/akagami/ForgeGuard-secrets/clients
+  find /home/akagami/ForgeGuard-secrets/clients -maxdepth 1 -type f -printf '%f %m %u:%g\\n'
+
+Certificate verification output:
+/home/akagami/ForgeGuard-secrets/clients/sensor01.crt: OK
+/home/akagami/ForgeGuard-secrets/clients/sensor02.crt: OK
+
+Sensor01 certificate metadata:
+subject=C = MY, ST = Selangor, O = ForgeGuard, OU = IoT Security Laboratory, CN = sensor01
+issuer=C = MY, ST = Selangor, O = ForgeGuard, OU = IoT Security Laboratory, CN = ForgeGuard-Root-CA
+notBefore=Nov  3 09:54:27 2026 GMT
+notAfter=Feb  5 09:54:27 2029 GMT
+Certificate/public-key match: PASS (certificate and sensor01.key public-key SHA-256 values matched).
+
+Sensor02 certificate metadata:
+subject=C = MY, ST = Selangor, O = ForgeGuard, OU = IoT Security Laboratory, CN = sensor02
+issuer=C = MY, ST = Selangor, O = ForgeGuard, OU = IoT Security Laboratory, CN = ForgeGuard-Root-CA
+notBefore=Nov  3 10:00:46 2026 GMT
+notAfter=Feb  5 10:00:46 2029 GMT
+Certificate/public-key match: PASS (certificate and sensor02.key public-key SHA-256 values matched).
+
+Observed filesystem permissions:
+drwx------ 6 akagami akagami ... /home/akagami/ForgeGuard-secrets
+drwx------ 5 akagami akagami ... /home/akagami/ForgeGuard-secrets/ca
+drwx------ 2 akagami akagami ... /home/akagami/ForgeGuard-secrets/clients
+sensor01.crt 644 akagami:akagami
+sensor01.key 600 akagami:akagami
+sensor02.crt 644 akagami:akagami
+sensor02.key 600 akagami:akagami
+
+Result: Both client certificates are valid against the supplied CA, have the expected CN identities, are valid at the recorded audit time, and match their corresponding private keys. The key files are owner-readable only. This does not verify that the broker is currently using the matching CA or that MQTT authentication/authorization succeeds; port 8883 is not active in the current runtime.

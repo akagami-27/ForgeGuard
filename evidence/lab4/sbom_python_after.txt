@@ -1,0 +1,6 @@
+ForgeGuard Lab 4 - Python Dependency Inventory
+Generated: 2026-11-17T00:28:13+08:00
+Python: Python 3.12.3
+Virtual environment: /home/akagami/ForgeGuard/.venv
+
+paho-mqtt==2.1.0

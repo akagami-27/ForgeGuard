@@ -1,0 +1,83 @@
+FORGEGUARD LAB 4 - MQTT AUTHENTICATION AND ACL TESTS
+Timestamp: 2026-11-16 (tests after approved Mosquitto restart)
+
+Own-device authentication and publish:
+- sensor01 authenticated over mTLS as certificate identity sensor01; publish to devices/sensor01/telemetry succeeded and self-subscription received the message.
+- sensor02 authenticated over mTLS as certificate identity sensor02; publish to devices/sensor02/telemetry succeeded and self-subscription received the message.
+
+Cross-device publish attempts:
+- sensor01 -> devices/sensor02/telemetry: broker denied PUBLISH; PUBACK reason code rc135 (Not authorized).
+- sensor02 -> devices/sensor01/telemetry: broker denied PUBLISH; PUBACK reason code rc135 (Not authorized).
+- The Paho MQTT 3.1.1 callback printed a generic "Success" reason for PUBACK. The broker log is authoritative and records Denied PUBLISH and rc135 for both requests.
+
+Cross-device subscription and delivery:
+- sensor01 subscribed to devices/sensor02/#; broker granted QoS 1 in SUBACK. A controlled sensor02 publish to its own telemetry topic was not delivered to sensor01.
+- sensor02 subscribed to devices/sensor01/#; broker granted QoS 1 in SUBACK. A controlled sensor01 publish to its own telemetry topic was not delivered to sensor02.
+- Result: cross-namespace SUBSCRIBE filters were accepted, so do not claim the subscription requests themselves were rejected. The test found no cross-device message delivery, consistent with the ACL read restrictions.
+
+No-client-certificate test:
+- A client without a certificate failed to connect to port 8883.
+- Broker logged that the TLS peer did not return a certificate.
+- This confirms the TLS certificate requirement; it is not a separate MQTT-level anonymous login test because the TLS handshake fails first.
+
+Existing listeners after restart:
+- 1883 anonymous test publish to forgeguard/lab4/audit: broker accepted and acknowledged the publish.
+- 1884 publish without credentials: broker returned CONNACK reason 5 and logged "not authorised". This confirms that the listener responds and enforces authentication, but does not independently verify a valid password-authenticated login.
+
+Actual broker evidence excerpt:
+Denied PUBLISH from fg-audit-sensor01-publish ... 'devices/sensor02/telemetry' ...
+Sending PUBACK to fg-audit-sensor01-publish (m1, rc135)
+Denied PUBLISH from fg-audit-sensor02-publish ... 'devices/sensor01/telemetry' ...
+Sending PUBACK to fg-audit-sensor02-publish (m1, rc135)
+OpenSSL Error: peer did not return a certificate
+Client ... on port 1884 ... CONNACK ... (0, 5)
+Client ... disconnected, not authorised.
+
+No credentials or private key contents are included. Test payloads were non-retained and used only for the local ForgeGuard testbed.
+
+POST-HARDENING MQTT RBAC VERIFICATION
+
+These tests were conducted after the Mosquitto systemd hardening changes and successful service restart. The secure client used process-local Python name resolution to map broker.forgeguard.local to 127.0.0.1. No permanent DNS or /etc/hosts changes were made.
+
+Sensor01 mTLS test:
+- Connected successfully to broker.forgeguard.local:8883.
+- Authenticated identity: sensor01.
+- Subscription accepted: devices/sensor01/#.
+- Published to devices/sensor01/telemetry.
+- Successfully received its own telemetry.
+- Result: ALL TESTS PASSED.
+
+Sensor02 mTLS test:
+- Connected successfully to broker.forgeguard.local:8883.
+- Authenticated identity: sensor02.
+- Subscription accepted: devices/sensor02/#.
+- Published to devices/sensor02/telemetry.
+- Successfully received its own telemetry.
+- Result: ALL TESTS PASSED.
+
+Cross-device publishing tests:
+
+Test 1: Sensor01 to Sensor02
+- Authenticated identity: sensor01.
+- Target: devices/sensor02/telemetry.
+- Broker logged Denied PUBLISH.
+- PUBACK reason code: rc135 (Not authorized).
+- Result: PASS - unauthorized publishing denied.
+
+Test 2: Sensor02 to Sensor01
+- Authenticated identity: sensor02.
+- Target: devices/sensor01/telemetry.
+- Broker logged Denied PUBLISH.
+- PUBACK reason code: rc135 (Not authorized).
+- Result: PASS - unauthorized publishing denied.
+
+Verified ACL configuration:
+pattern write devices/%u/telemetry
+pattern read devices/%u/#
+
+The %u substitution maps these permissions to the authenticated MQTT identity supplied by the client certificate Common Name.
+
+Authorization interpretation:
+- Broker logs are the authoritative evidence for cross-device authorization denial.
+- A successful MQTT PUBACK must not be interpreted as proof of authorization without checking its broker reason code. In these cross-device tests, the broker recorded rc135 (Not authorized), even though the Paho MQTT 3.1.1 callback displayed a generic success reason.
+- Cross-device subscription filters received SUBACK grants, but controlled messages were not delivered to the opposite sensor. The SUBSCRIBE operation itself was not rejected.

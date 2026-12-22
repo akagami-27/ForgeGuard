@@ -111,10 +111,12 @@ async function run() {
         cntCreated = true;
 
         fs.writeFileSync(originFile, bridgeOrigin, { flag: 'wx', mode: 0o640 });
-        const secretUid = Number(process.env.FORGEGUARD_BRIDGE_SECRET_UID || 1000);
-        if (!Number.isInteger(secretUid) || secretUid < 1) {
+        const secretUid = Number(process.env.FORGEGUARD_BRIDGE_SECRET_UID || 0);
+        if (!Number.isInteger(secretUid) || secretUid < 0) {
             throw new Error('bridge secret owner UID is invalid');
         }
+        // The portable secret validator requires root ownership and group-read
+        // access for the bridge's dedicated GID 10001.
         fs.chownSync(originFile, secretUid, 10001);
         fs.chmodSync(originFile, 0o640);
         console.log('Dedicated Machine A bridge AE, CREATE/RETRIEVE ACP, and protected telemetry container provisioned.');

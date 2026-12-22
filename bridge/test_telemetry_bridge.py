@@ -185,6 +185,73 @@ class BridgeProcessingTests(unittest.TestCase):
         reopened = TelemetryStore(self.db)
         self.assertEqual(reopened.checkpoint(), (self.now, 1))
 
+    def test_exact_qos_redelivery_after_mobius_delivery_is_idempotent(self):
+        payload = message(self.now, sequence=17)
+        first = self.bridge.handle_message(TELEMETRY_TOPIC, payload, self.now)
+        self.assertTrue(first.accepted)
+        self.assertTrue(self.bridge.flush_pending())
+
+        redelivery = self.bridge.handle_message(
+            TELEMETRY_TOPIC, payload, self.now, mqtt_duplicate=True
+        )
+
+        self.assertTrue(redelivery.accepted)
+        self.assertEqual(redelivery.code, "already_accepted")
+        self.assertEqual(len(self.writer.records), 1)
+        self.assertEqual(self.store.security_events(), [])
+
+    def test_exact_payload_without_mqtt_dup_flag_remains_a_replay(self):
+        payload = message(self.now, sequence=19)
+        self.assertTrue(self.bridge.handle_message(TELEMETRY_TOPIC, payload, self.now).accepted)
+        self.assertTrue(self.bridge.flush_pending())
+
+        replay = self.bridge.handle_message(TELEMETRY_TOPIC, payload, self.now)
+
+        self.assertFalse(replay.accepted)
+        self.assertEqual(replay.code, "replay_detected")
+
+    def test_process_mqtt_message_acknowledges_exact_broker_redelivery(self):
+        now = datetime.now(timezone.utc).replace(microsecond=0)
+        payload = message(now, sequence=20)
+        self.assertTrue(self.bridge.handle_message(TELEMETRY_TOPIC, payload, now).accepted)
+        self.assertTrue(self.bridge.flush_pending())
+
+        class Client:
+            def __init__(self):
+                self.acks = []
+
+            def ack(self, mid, qos):
+                self.acks.append((mid, qos))
+
+        broker_redelivery = type("Message", (), {
+            "topic": TELEMETRY_TOPIC,
+            "payload": payload,
+            "mid": 77,
+            "qos": 1,
+            "dup": True,
+        })()
+        client = Client()
+        process_mqtt_message(self.bridge, client, broker_redelivery)
+
+        self.assertEqual(client.acks, [(77, 1)])
+        self.assertEqual(len(self.writer.records), 1)
+        self.assertEqual(self.store.security_events(), [])
+
+    def test_conflicting_payload_with_accepted_tuple_is_still_replay(self):
+        payload = message(self.now, sequence=18)
+        self.assertTrue(self.bridge.handle_message(TELEMETRY_TOPIC, payload, self.now).accepted)
+        self.assertTrue(self.bridge.flush_pending())
+
+        conflict = self.bridge.handle_message(
+            TELEMETRY_TOPIC,
+            message(self.now, sequence=18, temperature_c=49.0),
+            self.now,
+        )
+
+        self.assertFalse(conflict.accepted)
+        self.assertEqual(conflict.code, "replay_detected")
+        self.assertEqual(self.store.security_events()[0]["category"], "replay_detected")
+
     def test_rejected_message_is_recorded_without_retaining_payload(self):
         secretish_payload = b"not-json-sensitive-content"
         result = self.bridge.handle_message(TELEMETRY_TOPIC, secretish_payload, self.now)
@@ -197,7 +264,9 @@ class BridgeProcessingTests(unittest.TestCase):
     def test_duplicate_or_regressing_sequences_are_rejected_but_v4_reboot_reset_is_allowed(self):
         first = message(self.now, sequence=8)
         self.assertTrue(self.bridge.handle_message(TELEMETRY_TOPIC, first, self.now).accepted)
-        duplicate_pending = self.bridge.handle_message(TELEMETRY_TOPIC, first, self.now)
+        duplicate_pending = self.bridge.handle_message(
+            TELEMETRY_TOPIC, first, self.now, mqtt_duplicate=True
+        )
         self.assertEqual(duplicate_pending.code, "already_pending")
         self.assertTrue(self.bridge.flush_pending())
         duplicate = self.bridge.handle_message(TELEMETRY_TOPIC, first, self.now)
@@ -215,6 +284,22 @@ class BridgeProcessingTests(unittest.TestCase):
         )
         self.assertTrue(rebooted.accepted)
         self.assertEqual([event["category"] for event in self.store.security_events()], ["replay_detected", "replay_detected"])
+
+    def test_v4_reboot_after_high_sequence_accepts_small_startup_sequence_only(self):
+        previous = message(self.now, sequence=99_004)
+        self.assertTrue(self.bridge.handle_message(TELEMETRY_TOPIC, previous, self.now).accepted)
+        reboot_time = self.now + timedelta(seconds=5)
+        too_high = reboot_time
+        rejected = self.bridge.handle_message(
+            TELEMETRY_TOPIC, message(too_high, sequence=1_001), too_high
+        )
+        self.assertFalse(rejected.accepted)
+        self.assertEqual(rejected.code, "replay_detected")
+        rebooted = self.bridge.handle_message(
+            TELEMETRY_TOPIC, message(reboot_time, sequence=3), reboot_time
+        )
+        self.assertTrue(rebooted.accepted)
+        self.assertEqual(rebooted.code, "queued")
 
     def test_mobius_failure_records_a_safe_event_and_does_not_advance_checkpoint(self):
         self.bridge.writer = FakeMobiusWriter(failure=True)
@@ -255,7 +340,7 @@ class MqttAcknowledgementTests(unittest.TestCase):
             self.delivered = delivered
             self.raises = raises
 
-        def handle_message(self, topic, payload):
+        def handle_message(self, topic, payload, *, mqtt_duplicate=False):
             self.events.append("persist")
             if self.raises:
                 raise RuntimeError("private failure detail")

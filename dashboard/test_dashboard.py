@@ -104,6 +104,7 @@ class DashboardApiTests(unittest.TestCase):
                 "device_id": "machine-a", "timestamp": timestamp, "sequence": 3,
                 "temperature_c": 48.5, "vibration": 1.25, "status": "OK",
             }, now)
+            store.record_rejection("malformed_json", "synthetic test event", now, is_mock=True)
             store.record_rejection("replay_detected", "duplicate telemetry rejected", now)
             with sqlite3.connect(path) as db:
                 before = db.execute("SELECT name, type FROM sqlite_master ORDER BY type, name").fetchall()
@@ -120,6 +121,12 @@ class DashboardApiTests(unittest.TestCase):
             self.assertEqual(snapshot["devices"][0]["device_type"], "physical")
             self.assertEqual(snapshot["devices"][0]["latest"]["vibration_rms_m_s2"], 1.25)
             self.assertEqual(snapshot["security_events"][0]["category"], "replay_detected")
+            self.assertFalse(snapshot["security_events"][0]["is_mock"])
+            self.assertTrue(snapshot["security_events"][1]["is_mock"])
+            self.assertFalse(snapshot["detections"][0]["is_mock"])
+            self.assertTrue(snapshot["detections"][1]["is_mock"])
+            self.assertFalse(snapshot["audit_events"][0]["is_mock"])
+            self.assertTrue(snapshot["audit_events"][1]["is_mock"])
             self.assertNotIn("Machine B", json.dumps(snapshot))
 
     def test_configured_but_unavailable_bridge_state_fails_instead_of_masking_outage(self):
@@ -142,11 +149,25 @@ class DashboardApiTests(unittest.TestCase):
         with self.get("/assets/app.js") as response:
             script = response.read().decode("utf-8")
             self.assertIn("function chartSvg", script)
+            self.assertIn("function renderMachines", script)
+            self.assertIn("MACHINES ONLINE", script)
+            self.assertIn("function telemetryFeedTable", script)
+            self.assertIn("Incoming telemetry messages", script)
+            self.assertIn('telemetry-feed-heading', script)
+            self.assertIn('telemetry-feed-content', script)
+            self.assertNotIn('telemetry-feed-details', script)
             self.assertIn("function exportTelemetryCsv", script)
             self.assertIn("function filterRows", script)
+            self.assertIn("One row per unique bridge event", script)
+            self.assertIn('"/attacks", "/audit"', script)
+            self.assertIn('"Security events"', script)
+            self.assertNotIn('["/attacks", "Attack detection"', script)
+            self.assertNotIn('["/audit", "Audit logs"', script)
             for route in ("/overview", "/machines", "/telemetry", "/security", "/attacks", "/audit", "/analytics", "/grafana", "/settings"):
                 self.assertIn(f'"{route}"', script)
             self.assertIn("Data could not be loaded", script)
+            self.assertIn("window.setInterval", script)
+            self.assertIn("sidebar-status-title", script)
             self.assertIn('role="img"', script)
             self.assertEqual(response.headers["X-Content-Type-Options"], "nosniff")
             self.assertEqual(response.headers["X-Frame-Options"], "DENY")
@@ -154,6 +175,12 @@ class DashboardApiTests(unittest.TestCase):
             css = response.read().decode("utf-8")
             self.assertIn("@media (max-width: 640px)", css)
             self.assertIn(":focus-visible", css)
+            self.assertIn(".grafana-links", css)
+            self.assertIn(".grafana-empty > .callout", css)
+        with self.get("/assets/app.js") as response:
+            script = response.read().decode("utf-8")
+            self.assertIn("forgeguard-e28094-machine-a-monitoring", script)
+            self.assertIn("forgeguard-e28094-security-monitoring", script)
 
     def test_api_is_read_only_and_rejects_non_local_host(self):
         request = Request(self.base + "/api/v1/snapshot", method="POST")

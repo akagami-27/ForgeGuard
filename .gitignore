@@ -50,6 +50,7 @@ backups/
 *:Zone.Identifier
 
 # Local broker credential artifacts and private-key evidence screenshots
+/mosquitto/certs/
 /mosquitto/config/lab3-dynsec.json
 /mosquitto/config/lab3-psk*
 /mosquitto/acl/lab3-psk*

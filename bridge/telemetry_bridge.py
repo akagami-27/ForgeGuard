@@ -28,6 +28,10 @@ DEVICE_TYPE = "Physical Device"
 TELEMETRY_TOPIC = "devices/machine-a/telemetry"
 MAX_PAYLOAD_BYTES = 16_384
 MAX_SEQUENCE = 4_294_967_295  # unsigned long on the ESP32
+# V4 can publish only after Wi-Fi, NTP, and MQTT are ready, so its first
+# delivered sequence may be greater than 1 after a reboot. Bound the reset
+# window to avoid treating arbitrary sequence regressions as a new boot.
+MAX_REBOOT_SEQUENCE = 1_000
 TEMPERATURE_MIN_C = -55.0  # DS18B20 measurement limits used by Machine A V4
 TEMPERATURE_MAX_C = 125.0
 MPU6050_FULL_SCALE_G = 2.0  # V4 converts raw values with the reset-default ±2 g scale
@@ -229,7 +233,13 @@ class TelemetryStore:
             return None
         return datetime.fromisoformat(row["timestamp"].replace("Z", "+00:00")), int(row["sequence"])
 
-    def enqueue(self, telemetry: dict[str, Any], received_at: datetime | None = None) -> str:
+    def enqueue(
+        self,
+        telemetry: dict[str, Any],
+        received_at: datetime | None = None,
+        *,
+        allow_duplicate_delivery: bool = False,
+    ) -> str:
         """Durably queue a validated record and reserve its sequence tuple."""
         received = _iso_utc(received_at or datetime.now(timezone.utc))
         timestamp = telemetry["timestamp"]
@@ -237,17 +247,29 @@ class TelemetryStore:
         with self._lock, self._connect() as db:
             db.execute("BEGIN IMMEDIATE")
             pending = db.execute(
-                "SELECT 1 FROM pending_telemetry WHERE device_id = ? AND timestamp = ? AND sequence = ?",
+                "SELECT temperature_c, vibration, status FROM pending_telemetry "
+                "WHERE device_id = ? AND timestamp = ? AND sequence = ?",
                 (DEVICE_ID, timestamp, sequence),
             ).fetchone()
             if pending:
-                return "already_pending"
+                same_record = (
+                    pending["temperature_c"], pending["vibration"], pending["status"]
+                ) == (telemetry["temperature_c"], telemetry["vibration"], telemetry["status"])
+                if same_record and allow_duplicate_delivery:
+                    return "already_pending"
+                raise TelemetryRejected("replay_detected", "telemetry tuple conflicts with a queued record")
             accepted = db.execute(
-                "SELECT 1 FROM accepted_telemetry WHERE device_id = ? AND timestamp = ? AND sequence = ?",
+                "SELECT temperature_c, vibration, status FROM accepted_telemetry "
+                "WHERE device_id = ? AND timestamp = ? AND sequence = ?",
                 (DEVICE_ID, timestamp, sequence),
             ).fetchone()
             if accepted:
-                raise TelemetryRejected("replay_detected", "duplicate telemetry tuple was already accepted")
+                same_record = (
+                    accepted["temperature_c"], accepted["vibration"], accepted["status"]
+                ) == (telemetry["temperature_c"], telemetry["vibration"], telemetry["status"])
+                if same_record and allow_duplicate_delivery:
+                    return "already_accepted"
+                raise TelemetryRejected("replay_detected", "telemetry tuple conflicts with an accepted record")
             previous = db.execute(
                 "SELECT timestamp, sequence FROM sequence_state WHERE device_id = ?", (DEVICE_ID,)
             ).fetchone()
@@ -257,9 +279,21 @@ class TelemetryStore:
                 previous_sequence = int(previous["sequence"])
                 replay = new_timestamp < previous_timestamp
                 replay = replay or (new_timestamp == previous_timestamp and sequence <= previous_sequence)
-                # V4 begins at 1 after a reboot; only a newer UTC timestamp can
-                # accompany that documented sequence reset.
-                replay = replay or (new_timestamp > previous_timestamp and sequence < previous_sequence and sequence != 1)
+                # V4 begins its counter at 1 after reboot, but may not publish
+                # until Wi-Fi, NTP, and MQTT are ready. Permit only a small
+                # initial sequence window with a strictly newer UTC timestamp.
+                reboot_reset = (
+                    new_timestamp > previous_timestamp
+                    and sequence < previous_sequence
+                    and (
+                        sequence == 1
+                        or (
+                            previous_sequence > MAX_REBOOT_SEQUENCE
+                            and 1 <= sequence <= MAX_REBOOT_SEQUENCE
+                        )
+                    )
+                )
+                replay = replay or (new_timestamp > previous_timestamp and sequence < previous_sequence and not reboot_reset)
                 if replay:
                     raise TelemetryRejected("replay_detected", "duplicate, stale, or regressing telemetry sequence")
             pending_count = int(db.execute("SELECT COUNT(*) FROM pending_telemetry").fetchone()[0])
@@ -425,7 +459,14 @@ class TelemetryBridge:
         self.writer = writer
         self.synthetic_mode = synthetic_mode
 
-    def handle_message(self, topic: str, payload: bytes, received_at: datetime | None = None) -> BridgeResult:
+    def handle_message(
+        self,
+        topic: str,
+        payload: bytes,
+        received_at: datetime | None = None,
+        *,
+        mqtt_duplicate: bool = False,
+    ) -> BridgeResult:
         received_at = received_at or datetime.now(timezone.utc)
         try:
             telemetry = validate_telemetry(topic, payload, now=received_at)
@@ -438,12 +479,16 @@ class TelemetryBridge:
             return BridgeResult(False, error.code, str(error))
 
         try:
-            disposition = self.store.enqueue(telemetry, received_at)
+            disposition = self.store.enqueue(
+                telemetry, received_at, allow_duplicate_delivery=mqtt_duplicate
+            )
         except TelemetryRejected as error:
             self.store.record_rejection(error.code, str(error), received_at, is_mock=self.synthetic_mode)
             return BridgeResult(False, error.code, str(error))
         if disposition == "already_pending":
             return BridgeResult(True, "already_pending", "record is durably queued for Mobius delivery")
+        if disposition == "already_accepted":
+            return BridgeResult(True, "already_accepted", "record was previously delivered to Mobius")
         return BridgeResult(True, "queued", "validated telemetry durably queued")
 
     def flush_pending(self) -> bool:
@@ -474,7 +519,11 @@ def process_mqtt_message(bridge: TelemetryBridge, client: Any, message: Any) -> 
     delivery unacknowledged so the broker can redeliver it after recovery.
     """
     try:
-        result = bridge.handle_message(message.topic, bytes(message.payload))
+        result = bridge.handle_message(
+            message.topic,
+            bytes(message.payload),
+            mqtt_duplicate=bool(getattr(message, "dup", False)),
+        )
         if not result.accepted:
             client.ack(message.mid, message.qos)
             print("Telemetry rejected: " + result.code)

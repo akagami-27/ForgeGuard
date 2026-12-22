@@ -9,11 +9,12 @@ CA_KEY="$CA_DIR/private/ca-v2.key"
 CA_CERT="$CA_DIR/ca.crt"
 CSR="$CA_DIR/csr/broker.csr"
 BROKER_KEY="${FORGEGUARD_BROKER_KEY:-$HOME/ForgeGuard-secrets/broker-v2/broker.key}"
-OUT="$CA_DIR/issued/broker.crt"
+OUT="${FORGEGUARD_BROKER_CERT_OUT:-$CA_DIR/issued/broker.crt}"
+[[ "$(dirname "$OUT")" == "$CA_DIR/issued" ]] || { printf '%s\n' 'ForgeGuard PKI: ERROR: replacement output must be inside the CA issued directory.' >&2; exit 1; }
 die() { printf 'ForgeGuard PKI: ERROR: %s\n' "$*" >&2; exit 1; }
 [[ $# == 1 ]] || die "Usage: $0 <confirmed-reserved-private-IPv4-or-private-DNS-name>"
 ENDPOINT="$1"
-[[ "${FORGEGUARD_ENDPOINT_VERIFIED:-}" == YES ]] || die "Set FORGEGUARD_ENDPOINT_VERIFIED=YES only after independently confirming the DHCP reservation or private DNS record."
+[[ "${FORGEGUARD_ENDPOINT_VERIFIED:-}" == YES ]] || die "Set FORGEGUARD_ENDPOINT_VERIFIED=YES only after confirming this exact private endpoint is currently assigned to the intended Wi-Fi interface and the ESP32 will use that same network."
 for file in "$PASS_FILE" "$CA_KEY" "$CA_CERT" "$CSR" "$BROKER_KEY"; do [[ -f "$file" ]] || die "A required CA/CSR/key file is missing; no certificate was issued."; done
 [[ "$(stat -c '%a' "$PASS_FILE")" == 600 && "$(stat -c '%a' "$CA_KEY")" == 600 && "$(stat -c '%a' "$BROKER_KEY")" == 600 ]] || die "Passphrase and private-key files must each have mode 600."
 [[ ! -e "$OUT" ]] || die "Refusing to overwrite an existing broker certificate."
@@ -45,7 +46,7 @@ ca_pub="$(openssl x509 -in "$CA_CERT" -pubkey -noout | openssl pkey -pubin -outf
 key_ca_pub="$(openssl pkey -in "$CA_KEY" -passin "file:$PASS_FILE" -pubout -outform DER 2>/dev/null | sha256sum | cut -d' ' -f1)" || die "Could not read CA key public component."
 [[ "$ca_pub" == "$key_ca_pub" ]] || die "CA certificate does not match the v2 CA key."
 TMP_EXT="$(mktemp "$CA_DIR/private/broker-ext.XXXXXX")"
-TMP_CERT="$(mktemp "$CA_DIR/issued/broker.crt.XXXXXX")"
+TMP_CERT="$(mktemp "$CA_DIR/issued/.$(basename "$OUT").XXXXXX")"
 cleanup() { rm -f -- "$TMP_EXT" "$TMP_CERT"; }
 trap cleanup EXIT
 {

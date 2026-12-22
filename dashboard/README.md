@@ -57,10 +57,14 @@ also return validated normalized records; the UI never changes the provider's
 data into a mock or live label by inference.
 
 MySQL 8.4.13 and Mobius 3.0.1 are deployed on the internal
-`forgeguard_mysql_backend` network; MySQL has no published host port. Node-RED,
-Grafana, and a live MQTT bridge are not deployed. The dashboard API is
-loopback-only and currently serves the labelled fallback unless the bridge
-Node-RED or bridge state path is configured.
+`forgeguard_mysql_backend` network; MySQL has no published host port. The
+portable Compose stack includes Mosquitto, the telemetry bridge, Node-RED,
+Grafana, and the dashboard. The dashboard API is published only on host
+loopback. A live/verified API response means the source contract was validated;
+it does not guarantee that the latest telemetry is fresh. The dashboard and
+Node-RED expose stale readings as disconnected rather than treating old data as
+current. Check the last-received timestamp and pipeline status before claiming
+physical end-to-end acceptance.
 
 The dashboard's normalized Machine A record has `device_id`, UTC `timestamp`,
 `sequence`, `temperature_c`, `vibration_rms_m_s2`, and `machine_status`,

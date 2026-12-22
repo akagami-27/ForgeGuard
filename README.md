@@ -58,11 +58,13 @@ evidence of live hardware telemetry.
 
 The repository contains the Node-RED snapshot flow, Grafana provisioning,
 dashboard integrations, bridge validation and operator-managed Mobius
-migrations. Offline tests and static Compose validation have passed in the
-development environment. **This is not runtime, LAN, or hardware acceptance.**
-No live Machine A telemetry has been confirmed, the broker certificate is
-pending the deployment laptop's verified DHCP-reserved endpoint, and the
-Windows firewall and mTLS/ACL acceptance tests remain deployment tasks.
+migrations. The portable stack and its local integrations have been exercised
+in the development environment, including mTLS broker connectivity and
+synthetic pipeline checks. **This is not target-laptop or physical end-to-end
+acceptance.** The latest Node-RED snapshot reported a stale pipeline/no recent
+telemetry; an ESP32 broker acknowledgement alone does not prove bridge or
+Mobius delivery. The friend's LAN endpoint, broker SAN, Windows firewall, and
+fresh physical telemetry acceptance remain deployment tasks.
 
 Two Mobius security actions also remain before hardware deployment:
 

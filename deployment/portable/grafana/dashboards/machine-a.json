@@ -1,7 +1,7 @@
 {
   "id": null,
   "uid": "forgeguard-machine-a",
-  "title": "ForgeGuard \u2014 Machine A Monitoring",
+  "title": "ForgeGuard — Machine A Monitoring",
   "tags": [
     "forgeguard",
     "physical-device"
@@ -14,7 +14,7 @@
     {
       "id": 1,
       "type": "timeseries",
-      "title": "Temperature history (\u00b0C)",
+      "title": "Temperature history (°C)",
       "datasource": {
         "type": "yesoreyeram-infinity-datasource",
         "uid": "forgeguard-snapshot"
@@ -42,7 +42,7 @@
             },
             {
               "selector": "temperature_c",
-              "text": "Temperature \u00b0C",
+              "text": "Temperature °C",
               "type": "number"
             }
           ],
@@ -55,7 +55,7 @@
     {
       "id": 2,
       "type": "timeseries",
-      "title": "Vibration history (m/s\u00b2 RMS)",
+      "title": "Vibration history (m/s² RMS)",
       "datasource": {
         "type": "yesoreyeram-infinity-datasource",
         "uid": "forgeguard-snapshot"
@@ -83,7 +83,7 @@
             },
             {
               "selector": "vibration_rms_m_s2",
-              "text": "Vibration m/s\u00b2",
+              "text": "Vibration m/s²",
               "type": "number"
             }
           ],
@@ -96,7 +96,7 @@
     {
       "id": 3,
       "type": "stat",
-      "title": "Latest temperature (\u00b0C)",
+      "title": "Latest temperature (°C)",
       "datasource": {
         "type": "yesoreyeram-infinity-datasource",
         "uid": "forgeguard-snapshot"
@@ -118,18 +118,42 @@
           "root_selector": "devices[0].latest",
           "columns": [
             {
+              "selector": "timestamp",
+              "text": "Time",
+              "type": "timestamp"
+            },
+            {
               "selector": "temperature_c",
               "text": "Temperature",
               "type": "number"
             }
-          ]
+          ],
+          "url_options": {
+            "method": "GET"
+          }
         }
-      ]
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "/^Temperature$/",
+          "values": false
+        },
+        "orientation": "auto",
+        "textMode": "auto",
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "showPercentChange": false,
+        "wideLayout": true
+      }
     },
     {
       "id": 4,
       "type": "stat",
-      "title": "Latest vibration (m/s\u00b2)",
+      "title": "Latest vibration (m/s²)",
       "datasource": {
         "type": "yesoreyeram-infinity-datasource",
         "uid": "forgeguard-snapshot"
@@ -151,13 +175,37 @@
           "root_selector": "devices[0].latest",
           "columns": [
             {
+              "selector": "timestamp",
+              "text": "Time",
+              "type": "timestamp"
+            },
+            {
               "selector": "vibration_rms_m_s2",
               "text": "Vibration",
               "type": "number"
             }
-          ]
+          ],
+          "url_options": {
+            "method": "GET"
+          }
         }
-      ]
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "/^Vibration$/",
+          "values": false
+        },
+        "orientation": "auto",
+        "textMode": "auto",
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "showPercentChange": false,
+        "wideLayout": true
+      }
     },
     {
       "id": 5,
@@ -184,13 +232,37 @@
           "root_selector": "devices[0]",
           "columns": [
             {
+              "selector": "last_seen",
+              "text": "Time",
+              "type": "timestamp"
+            },
+            {
               "selector": "connectivity",
               "text": "State",
               "type": "string"
             }
-          ]
+          ],
+          "url_options": {
+            "method": "GET"
+          }
         }
-      ]
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "/^State$/",
+          "values": false
+        },
+        "orientation": "auto",
+        "textMode": "auto",
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "showPercentChange": false,
+        "wideLayout": true
+      }
     },
     {
       "id": 6,
@@ -221,9 +293,28 @@
               "text": "Last seen",
               "type": "timestamp"
             }
-          ]
+          ],
+          "url_options": {
+            "method": "GET"
+          }
         }
-      ]
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "/Last seen/",
+          "values": false
+        },
+        "orientation": "auto",
+        "textMode": "value",
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "showPercentChange": false,
+        "wideLayout": true
+      }
     },
     {
       "id": 7,
@@ -250,6 +341,11 @@
           "root_selector": "devices[0]",
           "columns": [
             {
+              "selector": "last_seen",
+              "text": "Time",
+              "type": "timestamp"
+            },
+            {
               "selector": "device_type",
               "text": "Device source",
               "type": "string"
@@ -259,7 +355,23 @@
             "method": "GET"
           }
         }
-      ]
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "/^Device source$/",
+          "values": false
+        },
+        "orientation": "auto",
+        "textMode": "auto",
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "showPercentChange": false,
+        "wideLayout": true
+      }
     }
   ],
   "templating": {

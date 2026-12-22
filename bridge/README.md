@@ -1,7 +1,11 @@
 # Machine A security and telemetry bridge
 
-`telemetry_bridge.py` is prepared for a dedicated subscriber process. It does
-not start automatically and has not connected to Mosquitto or Mobius.
+`telemetry_bridge.py` is the dedicated MQTT subscriber and Mobius writer in
+the portable Compose deployment. It runs as the `telemetry_bridge` service;
+local mTLS broker connectivity has been exercised. A successful broker
+connection does not by itself prove that current physical telemetry has reached
+Mobius. Check bridge logs, the SQLite outbox/read model, and the Node-RED
+snapshot before claiming end-to-end acceptance.
 
 ## Responsibilities
 

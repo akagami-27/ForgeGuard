@@ -1,0 +1,48 @@
+FORGEGUARD LAB 4 - LAB 3 CANDIDATE VALIDATION
+Timestamp: 2026-11-16T20:31:13+08:00 (Asia/Kuala_Lumpur)
+Candidate: evidence/lab4/lab3-mtls-candidate.conf
+Scope: Separate foreground Mosquitto process only. The systemd Mosquitto service and live configuration were not changed or restarted.
+
+Candidate reviewed:
+- Listener 8883 on 127.0.0.1.
+- Anonymous access disabled.
+- Client certificates required; CN used as username.
+- CA, broker certificate/key and Lab 3 ACL paths match the owner-supplied verified installation paths.
+- TLS 1.2 selected.
+
+Command attempted:
+  timeout --signal=TERM 5s mosquitto -c /home/akagami/ForgeGuard/evidence/lab4/lab3-mtls-candidate.conf
+
+Actual output:
+1794832263: mosquitto version 2.0.18 starting
+1794832263: Config loaded from /home/akagami/ForgeGuard/evidence/lab4/lab3-mtls-candidate.conf.
+1794832263: Error: Unable to open acl_file "/etc/mosquitto/lab3.acl".
+1794832263: Error opening acl file "/etc/mosquitto/lab3.acl".
+
+Result: Inconclusive for successful isolated startup. Mosquitto parsed the candidate but the unprivileged audit process could not read the protected ACL, so startup stopped before confirming listener activation. This does not establish a configuration defect. A privileged/service-context isolated run is still required for a fresh validation of this review copy.
+
+Privilege check in this execution session:
+  sudo -n true
+Output:
+  sudo: a password is required
+
+Post-attempt live check:
+  ss -ltn 'sport = :8883'
+Output:
+  State Recv-Q Send-Q Local Address:Port Peer Address:PortProcess
+  (no listener rows)
+  systemctl is-active mosquitto
+Output:
+  active
+
+The owner previously reported that all three listener configurations loaded successfully in a separate isolated test on temporary ports. That result is owner-supplied prior evidence and was not reproduced by this run. Sensor certificate validation and sensor certificate/private-key public-key matches passed earlier and are recorded in sensor_certificate_checks.txt.
+
+===== FOLLOW-UP: PRIVILEGED ISOLATED CANDIDATE TEST =====
+Result received: 2026-11-16 (reported by the project owner; exact test timestamp and verbatim terminal output were not provided).
+The owner reports the privileged isolated test of this candidate:
+- Loaded the configuration successfully.
+- Opened the IPv4 listener on port 8883.
+- Mosquitto 2.0.18 entered the running state.
+- The temporary process terminated after five seconds as expected.
+
+Assessment: PASS as owner-reported isolated startup validation. This is distinct from the earlier unprivileged attempt above, which could not read the protected ACL. No live systemd Mosquitto configuration or service was changed or restarted during this audit.

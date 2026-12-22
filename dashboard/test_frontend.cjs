@@ -5,7 +5,7 @@ const vm = require("node:vm");
 
 const source = fs.readFileSync(path.join(__dirname, "assets", "app.js"), "utf8");
 const routes = ["/overview", "/machines", "/telemetry", "/security", "/attacks", "/audit", "/analytics", "/grafana", "/settings"];
-const titles = ["Operations overview", "Machine monitoring", "Live telemetry", "Security monitoring", "Attack detection", "Audit logs", "Analytics &amp; reports", "Grafana monitoring", "System settings"];
+const titles = ["Machine condition &amp; security overview", "Machine A · condition monitoring", "Live telemetry", "Security events", "Security events", "Security events", "Analytics &amp; reports", "Grafana monitoring", "System settings"];
 const now = Date.now();
 const history = Array.from({ length: 720 }, (_, index) => ({
   timestamp: new Date(now - (719 - index) * 3600000).toISOString(),
@@ -83,7 +83,7 @@ async function run() {
     querySelectorAll(selector) { return selector === "[data-table-search]" ? [searchInput] : []; },
     createElement() { const link = makeElement("download-link"); downloads.push(link); return link; },
   };
-  const window = { location: { pathname: "/overview" }, addEventListener() {} };
+  const window = { location: { pathname: "/overview" }, addEventListener() {}, setInterval() {} };
   const historyApi = {
     pushState(_state, _title, url) { window.location.pathname = url; },
     replaceState(_state, _title, url) { window.location.pathname = url; },
@@ -100,7 +100,7 @@ async function run() {
   await new Promise((resolve) => setTimeout(resolve, 0));
 
   const nav = getElement("navigation");
-  assert.equal((nav.innerHTML.match(/data-route=/g) || []).length, 9, "sidebar should expose nine routes");
+  assert.equal((nav.innerHTML.match(/data-route=/g) || []).length, 7, "sidebar should expose the seven primary navigation routes");
   for (let index = 0; index < routes.length; index++) {
     vm.runInContext(`goTo(${JSON.stringify(routes[index])})`, context);
     assert.ok(getElement("page-content").innerHTML.includes(`<h1>${titles[index]}</h1>`), `route ${routes[index]} should render its page`);
@@ -109,17 +109,22 @@ async function run() {
   assert.match(getElement("page-content").innerHTML, /<svg[^>]+role="img"/);
   assert.match(getElement("page-content").innerHTML, /class="chart-line"/);
   assert.match(getElement("page-content").innerHTML, /SYNTHETIC FALLBACK/);
+  assert.match(getElement("page-content").innerHTML, /MPU6050 motion sensor/);
+  assert.match(getElement("page-content").innerHTML, /DS18B20 temperature sensor/);
+  assert.match(getElement("page-content").innerHTML, /Telemetry validation · last 24 hours/);
   assert.doesNotMatch(getElement("page-content").innerHTML, /Machine B|machine-b/);
 
   vm.runInContext('goTo("/machines")', context);
   assert.match(getElement("page-content").innerHTML, /SYNTHETIC FALLBACK/);
   assert.match(getElement("page-content").innerHTML, /NOT CONNECTED/);
+  assert.match(getElement("page-content").innerHTML, /GPIO 21/);
+  assert.match(getElement("page-content").innerHTML, /GPIO 4/);
   assert.doesNotMatch(getElement("page-content").innerHTML, /Machine B|machine-b/);
 
   const click = documentListeners.get("click");
   click({ target: { closest: () => ({ getAttribute: () => "/machines" }) }, preventDefault() {} });
   assert.equal(window.location.pathname, "/machines", "delegated sidebar navigation should update route");
-  assert.ok(getElement("page-content").innerHTML.includes("Machine monitoring"));
+  assert.ok(getElement("page-content").innerHTML.includes("Machine A · condition monitoring"));
 
   vm.runInContext('goTo("/audit")', context);
   searchInput.value = "does-not-match";

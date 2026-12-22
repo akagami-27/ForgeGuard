@@ -8,6 +8,9 @@
 #include <math.h>
 #include <time.h>
 #include <stdio.h>
+#include <stdint.h>
+#include <Preferences.h>
+#include "sequence_counter.h"
 
 // Copy forgeguard_secrets.example.h to the ignored local file
 // forgeguard_secrets.h and fill it using protected provisioning material.
@@ -58,7 +61,14 @@ DallasTemperature sensors(&oneWire);
 WiFiClientSecure tlsClient;
 MqttClient mqttClient(tlsClient);
 
-unsigned long sequenceNumber = 0;
+// Database checkpoint observed during inspection was 554. Re-check the live
+// checkpoint before first deployment and raise this floor if it has advanced.
+static const uint32_t SEQUENCE_INITIAL_FLOOR = 554UL;
+static const uint32_t SEQUENCE_RESERVATION_SIZE = 256UL;
+Preferences sequencePreferences;
+uint32_t sequenceNumber = 0;
+uint32_t sequenceReservedThrough = 0;
+bool sequenceStorageReady = false;
 bool motionReady = false;
 bool wifiStartIssued = false;
 bool ntpConfigured = false;
@@ -66,6 +76,39 @@ bool mqttAttemptIssued = false;
 unsigned long lastWifiAttempt = 0;
 unsigned long lastMqttAttempt = 0;
 
+bool reserveNextSequenceBlock() {
+  if (!forgeguard::reserveSequenceBlock(sequencePreferences,
+          SEQUENCE_INITIAL_FLOOR, SEQUENCE_RESERVATION_SIZE,
+          sequenceNumber, sequenceReservedThrough)) {
+    Serial.println("Sequence NVS reservation failed");
+    return false;
+  }
+  Serial.print("Sequence block reserved through: ");
+  Serial.println((unsigned long)sequenceReservedThrough);
+  return true;
+}
+bool initializeSequenceCounter() {
+  if (!sequencePreferences.begin("forgeguard", false)) {
+    Serial.println("Sequence NVS namespace could not be opened");
+    return false;
+  }
+  sequenceStorageReady = true;
+  if (!reserveNextSequenceBlock()) {
+    sequencePreferences.end();
+    sequenceStorageReady = false;
+    return false;
+  }
+  Serial.print("Next telemetry sequence: ");
+  Serial.println((unsigned long)(sequenceNumber + 1));
+  return true;
+}
+bool nextSequenceNumber(uint32_t &nextValue) {
+  if (!sequenceStorageReady && !initializeSequenceCounter()) return false;
+  if (sequenceNumber >= sequenceReservedThrough && !reserveNextSequenceBlock()) return false;
+  ++sequenceNumber;
+  nextValue = sequenceNumber;
+  return true;
+}
 // Configure motion sensor registers. Kept from V3.
 bool writeRegister(byte reg, byte value) {
   Wire.beginTransmission(MPU_ADDR);
@@ -310,7 +353,9 @@ bool publishTelemetry(float temperature, bool tempOK,
 void setup() {
   Serial.begin(115200);
   delay(2000);
-
+  if (!initializeSequenceCounter()) {
+    Serial.println("Telemetry disabled until sequence persistence is available");
+  }
   Wire.begin(21, 22);
   Wire.setClock(100000);
 
@@ -340,8 +385,12 @@ void setup() {
 }
 
 void loop() {
-  sequenceNumber++;
-
+  uint32_t currentSequence = 0;
+  if (!nextSequenceNumber(currentSequence)) {
+    Serial.println("Telemetry cycle skipped: no durable sequence available");
+    delay(SENSOR_LOOP_DELAY_MS);
+    return;
+  }
   sensors.requestTemperatures();
 
   float temperature =
@@ -363,7 +412,7 @@ void loop() {
   Serial.println("Machine ID: Machine_A");
 
   Serial.print("Sequence: ");
-  Serial.println(sequenceNumber);
+  Serial.println((unsigned long)currentSequence);
 
   if (tempOK) {
     Serial.print("Temperature: ");
@@ -391,7 +440,7 @@ void loop() {
 
   startOrMaintainWifi();
   publishTelemetry(temperature, tempOK, vibration, vibrationOK,
-                   machineStatus, sequenceNumber);
+                   machineStatus, (unsigned long)currentSequence);
 
   if (mqttClient.connected()) {
     mqttClient.poll();

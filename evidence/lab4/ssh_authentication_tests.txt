@@ -1,0 +1,8 @@
+FORGEGUARD LAB 4 - SSH AUTHENTICATION TESTS
+2026-11-17T00:10:27+08:00
+
+===== KEY AUTHENTICATION TEST =====
+akagami
+
+===== PASSWORD AUTHENTICATION TEST =====
+akagami@127.0.0.1: Permission denied (publickey).

@@ -32,7 +32,7 @@ def build_live_snapshot(path: str | Path, now: datetime | None = None):
             (DEVICE_ID,),
         ).fetchall()
         event_rows = db.execute(
-            "SELECT id, timestamp, category, severity, message, device_id "
+            "SELECT id, timestamp, category, severity, message, device_id, is_mock "
             "FROM security_events ORDER BY id DESC LIMIT 100"
         ).fetchall()
     finally:
@@ -53,7 +53,7 @@ def build_live_snapshot(path: str | Path, now: datetime | None = None):
             "severity": event["severity"],
             "device_id": event["device_id"],
             "incident_status": "rejected",
-            "is_mock": False,
+            "is_mock": event["is_mock"],
         }
         for event in events
         if event["category"] in {"replay_detected", "out_of_range", "malformed_json", "identity_mismatch", "topic_mismatch", "stale_timestamp"}
@@ -66,7 +66,7 @@ def build_live_snapshot(path: str | Path, now: datetime | None = None):
             "description": event["message"],
             "actor": event["device_id"],
             "result": "REJECTED",
-            "is_mock": False,
+            "is_mock": event["is_mock"],
         }
         for event in events
     ]
@@ -144,7 +144,7 @@ def _security_event(row):
         "severity": row["severity"],
         "device_id": row["device_id"],
         "status": "REJECTED",
-        "is_mock": False,
+            "is_mock": bool(row["is_mock"]),
     }
 
 

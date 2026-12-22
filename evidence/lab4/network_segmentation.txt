@@ -1,0 +1,157 @@
+FORGEGUARD LAB 4 - PART E NETWORK SEGMENTATION
+Date: Mon Nov 16 19:35:47 +08 2026
+
+===== IOT NETWORK =====
+[
+    {
+        "Name": "forgeguard-iot-zone",
+        "Id": "9dbf93cc99dad9962ec1e0593166feaf7b3b100eea700aad72666821eae4ffc9",
+        "Created": "2026-11-16T11:26:27.523185982Z",
+        "Scope": "local",
+        "Driver": "bridge",
+        "EnableIPv4": true,
+        "EnableIPv6": false,
+        "IPAM": {
+            "Driver": "default",
+            "Options": {},
+            "Config": [
+                {
+                    "Subnet": "172.19.0.0/16",
+                    "Gateway": "172.19.0.1"
+                }
+            ]
+        },
+        "Internal": false,
+        "Attachable": false,
+        "Ingress": false,
+        "ConfigFrom": {
+            "Network": ""
+        },
+        "ConfigOnly": false,
+        "Options": {
+            "com.docker.network.enable_ipv4": "true",
+            "com.docker.network.enable_ipv6": "false"
+        },
+        "Labels": {},
+        "Containers": {
+            "d4679df78f5a6e21b34dc816610f67bd3caf19f438ef57b9ad310e32cd9fb64e": {
+                "Name": "forgeguard-iot-test",
+                "EndpointID": "ce1032ad2f4203c327d2fb2365dfb6fae78294eb482d9db4534d7e6d71b5a19b",
+                "MacAddress": "3a:6c:0f:df:51:e8",
+                "IPv4Address": "172.19.0.2/16",
+                "IPv6Address": ""
+            }
+        },
+        "Status": {
+            "IPAM": {
+                "Subnets": {
+                    "172.19.0.0/16": {
+                        "IPsInUse": 4,
+                        "DynamicIPsAvailable": 65532
+                    }
+                }
+            }
+        }
+    }
+]
+
+===== SERVER NETWORK =====
+[
+    {
+        "Name": "forgeguard-server-zone",
+        "Id": "5680e800f62e3f00a7941ce43b9bce77aeb0cd5befb1d7c1062d8769950be1ed",
+        "Created": "2026-11-16T11:26:27.590534843Z",
+        "Scope": "local",
+        "Driver": "bridge",
+        "EnableIPv4": true,
+        "EnableIPv6": false,
+        "IPAM": {
+            "Driver": "default",
+            "Options": {},
+            "Config": [
+                {
+                    "Subnet": "172.20.0.0/16",
+                    "Gateway": "172.20.0.1"
+                }
+            ]
+        },
+        "Internal": false,
+        "Attachable": false,
+        "Ingress": false,
+        "ConfigFrom": {
+            "Network": ""
+        },
+        "ConfigOnly": false,
+        "Options": {
+            "com.docker.network.enable_ipv4": "true",
+            "com.docker.network.enable_ipv6": "false"
+        },
+        "Labels": {},
+        "Containers": {
+            "17b93b5a390695fbacd1cf1acb5879508c79a80bc7e91b7ada27378b68e91df6": {
+                "Name": "forgeguard-server-test",
+                "EndpointID": "3750ad52cb79732fb38b5dc962d6a7a147b778ec27342ba88fdfbb032b0fcc7f",
+                "MacAddress": "52:34:ab:de:86:fb",
+                "IPv4Address": "172.20.0.2/16",
+                "IPv6Address": ""
+            }
+        },
+        "Status": {
+            "IPAM": {
+                "Subnets": {
+                    "172.20.0.0/16": {
+                        "IPsInUse": 4,
+                        "DynamicIPsAvailable": 65532
+                    }
+                }
+            }
+        }
+    }
+]
+
+===== CONTAINER STATUS =====
+CONTAINER ID   IMAGE           COMMAND   CREATED         STATUS         PORTS     NAMES
+17b93b5a3906   alpine:latest   "sh"      6 minutes ago   Up 6 minutes             forgeguard-server-test
+d4679df78f5a   alpine:latest   "sh"      7 minutes ago   Up 7 minutes             forgeguard-iot-test
+
+===== NETWORK MEMBERSHIP =====
+forgeguard-iot-zone: forgeguard-iot-test 172.19.0.2/16
+forgeguard-server-zone: forgeguard-server-test 172.20.0.2/16
+
+===== 2026-11-17 Docker Segmentation Simulation =====
+
+Topology
+--------
+
+Docker networks:
+- forgeguard-iot-zone: 172.19.0.0/16
+- forgeguard-server-zone: 172.20.0.0/16
+
+Containers and network membership:
+- forgeguard-iot-test: attached only to forgeguard-iot-zone; 172.19.0.2/16.
+- forgeguard-server-test: attached only to forgeguard-server-zone; 172.20.0.2/16.
+- forgeguard-segmentation-broker: eclipse-mosquitto:2, Mosquitto 2.1.2; attached to both networks with IoT address 172.19.0.3/16 and server address 172.20.0.3/16. MQTT port 1883. Started with /mosquitto-no-auth.conf. No host port was published.
+
+The dual-homed broker is a communication point between the two Docker bridge networks: IoT-side clients can reach its IoT interface, and the broker can reach the server test container over its server-side interface. This describes the observed topology; it does not establish a complete routed firewall gateway or host-firewall enforcement.
+
+Connectivity tests
+------------------
+
+| Test | Command / target | Observed result | Status |
+|---|---|---|---|
+| IoT container to broker MQTT | `docker exec forgeguard-iot-test sh -c 'nc -zvw 3 172.19.0.3 1883'` | `172.19.0.3 (172.19.0.3:1883) open` | PASS |
+| IoT container directly to server test port | `docker exec forgeguard-iot-test sh -c 'nc -zvw 3 -w 3 172.20.0.2 7579'` | `Operation timed out` | Direct connection not reachable in this test |
+| Server test listener | Temporary netcat listener in `forgeguard-server-test`, TCP 7579; `netstat` showed `:::7579 LISTEN` | Listener was present | Test setup verified |
+| Broker to server test port | `docker exec forgeguard-segmentation-broker sh -c 'nc -zvw 3 172.20.0.2 7579'` | `172.20.0.2 (172.20.0.2:7579) open` | PASS |
+
+Final network membership observed:
+- IoT network: forgeguard-iot-test 172.19.0.2/16; forgeguard-segmentation-broker 172.19.0.3/16.
+- Server network: forgeguard-server-test 172.20.0.2/16; forgeguard-segmentation-broker 172.20.0.3/16.
+
+Limitations and security notes
+------------------------------
+
+- Port 7579 was a temporary netcat test listener, not a Mobius service or real platform deployment.
+- The broker used the temporary `/mosquitto-no-auth.conf` configuration. This no-authentication test broker is not production-secure and must not be represented as a hardened production MQTT service.
+- These results demonstrate Docker bridge network separation and the tested connectivity paths. They do not demonstrate a complete routed firewall gateway, general inter-network policy, or verified host-firewall enforcement.
+- The IoT-to-server timeout is limited to this tested destination and TCP port 7579; it is not proof that all cross-network paths are blocked.
